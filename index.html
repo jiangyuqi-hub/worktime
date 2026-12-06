@@ -1,0 +1,799 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>工时统计</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    min-height: 100vh;
+    background:
+      radial-gradient(900px 600px at -10% -10%, rgba(91, 124, 250, .18), transparent 60%),
+      radial-gradient(800px 500px at 110% 0%, rgba(150, 92, 255, .16), transparent 55%),
+      #f4f6fb;
+    color: #1c2333;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", sans-serif;
+    -webkit-font-smoothing: antialiased;
+    padding: 28px 16px 64px;
+  }
+  .app { max-width: 980px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+
+  .page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; padding: 0 4px; flex-wrap: wrap; }
+  .page-head h1 { margin: 0; font-size: 26px; letter-spacing: .5px; }
+  .sub { margin: 6px 0 0; color: #7a839a; font-size: 13px; }
+
+  /* 打卡卡片 */
+  .punch-card {
+    position: relative;
+    overflow: hidden;
+    border-radius: 24px;
+    padding: 28px;
+    color: #fff;
+    background: linear-gradient(135deg, #4a6bff 0%, #6f5bff 55%, #9a5bff 100%);
+    box-shadow: 0 22px 48px -20px rgba(79, 110, 247, .8);
+  }
+  .punch-card::after {
+    content: ""; position: absolute; width: 320px; height: 320px; right: -110px; top: -150px;
+    border-radius: 50%; background: rgba(255, 255, 255, .12);
+  }
+  .punch-card::before {
+    content: ""; position: absolute; width: 200px; height: 200px; right: 70px; bottom: -130px;
+    border-radius: 50%; background: rgba(255, 255, 255, .08);
+  }
+  .clock-row { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; position: relative; z-index: 1; }
+  .clock { font-size: 46px; font-weight: 700; letter-spacing: 1px; font-variant-numeric: tabular-nums; line-height: 1; }
+  .today-label { font-size: 14px; color: rgba(255, 255, 255, .82); }
+  .punch-status { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; position: relative; z-index: 1; }
+  .chip {
+    display: flex; align-items: center; gap: 6px;
+    padding: 7px 12px; border-radius: 999px;
+    background: rgba(255, 255, 255, .16); font-size: 13px;
+    backdrop-filter: blur(4px);
+  }
+  .chip-label { color: rgba(255, 255, 255, .72); }
+  .chip b { font-weight: 600; font-variant-numeric: tabular-nums; }
+  .punch-actions { display: flex; gap: 12px; margin-top: 22px; position: relative; z-index: 1; }
+  .punch-btn {
+    flex: 1; height: 56px; border: none; border-radius: 16px;
+    font-size: 17px; font-weight: 600; color: #fff; cursor: pointer;
+    font-family: inherit; transition: transform .15s, filter .15s;
+  }
+  .punch-btn:hover { filter: brightness(1.07); transform: translateY(-1px); }
+  .punch-btn:active { transform: translateY(0) scale(.99); }
+  .punch-in { background: #12b981; box-shadow: 0 12px 26px -12px rgba(10, 150, 100, .95); }
+  .punch-out { background: #ff8a3d; box-shadow: 0 12px 26px -12px rgba(230, 110, 20, .95); }
+  .punch-hint { margin: 16px 0 0; font-size: 12.5px; color: rgba(255, 255, 255, .7); position: relative; z-index: 1; }
+
+  /* 每日记录 */
+  .list-card {
+    background: #fff; border-radius: 22px; padding: 22px;
+    border: 1px solid #eef1f8;
+    box-shadow: 0 18px 45px -32px rgba(30, 41, 80, .4);
+  }
+  .list-toolbar { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  .list-toolbar h2 { margin: 0; font-size: 18px; }
+  .summary { margin-top: 8px; color: #7a839a; font-size: 13px; display: flex; flex-wrap: wrap; gap: 6px 16px; }
+  .summary b { color: #1c2333; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .month-picker {
+    border: 1px solid #e3e8f4; border-radius: 12px; padding: 8px 12px;
+    font-family: inherit; font-size: 14px; color: #1c2333; background: #f8faff; outline: none;
+  }
+  .month-picker:focus { border-color: #8ea4ff; box-shadow: 0 0 0 3px rgba(120, 145, 255, .18); }
+
+  .add-box {
+    margin-top: 16px; border: 1px dashed #d5ddef; border-radius: 14px;
+    padding: 0 14px; background: #fafbff;
+  }
+  .add-box[open] { padding-bottom: 14px; }
+  .add-box summary {
+    cursor: pointer; padding: 12px 0; font-size: 14px; color: #4f6ef7; font-weight: 600;
+    list-style: none;
+  }
+  .add-box summary::-webkit-details-marker { display: none; }
+  .add-box summary::before { content: "+ "; font-weight: 700; }
+  .add-box[open] summary::before { content: "− "; }
+  .add-form { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; }
+  .add-form label { display: flex; flex-direction: column; gap: 5px; font-size: 12px; color: #7a839a; }
+  .add-form input {
+    border: 1px solid #e3e8f4; border-radius: 10px; padding: 8px 10px;
+    font-family: inherit; font-size: 14px; background: #fff; outline: none; color: #1c2333;
+  }
+  .add-form input:focus { border-color: #8ea4ff; box-shadow: 0 0 0 3px rgba(120, 145, 255, .16); }
+  .add-btn {
+    border: none; background: #4f6ef7; color: #fff; border-radius: 10px;
+    padding: 10px 20px; font-family: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
+  }
+  .add-btn:hover { filter: brightness(1.07); }
+
+  .day-head, .day-row {
+    display: grid;
+    grid-template-columns: 92px minmax(96px, 1fr) minmax(96px, 1fr) 86px 74px 70px 40px;
+    gap: 10px;
+    align-items: center;
+  }
+  .day-head {
+    margin-top: 18px; padding: 0 10px 10px;
+    border-bottom: 1px solid #eef1f8; font-size: 12px; color: #9aa3b8;
+  }
+  .day-row { padding: 12px 10px; border-bottom: 1px solid #f0f3fa; }
+  .day-row:last-child { border-bottom: none; }
+  .day-row.is-today { background: linear-gradient(90deg, rgba(79, 110, 247, .07), rgba(79, 110, 247, 0) 75%); border-radius: 12px; }
+  .day-row .cell { min-width: 0; }
+  .cell-label { display: none; }
+  .time-input {
+    width: 100%; border: 1px solid #e3e8f4; border-radius: 10px; padding: 8px 10px;
+    font-family: inherit; font-size: 14px; color: #1c2333; background: #fff;
+    outline: none; font-variant-numeric: tabular-nums;
+  }
+  .time-input:focus { border-color: #8ea4ff; box-shadow: 0 0 0 3px rgba(120, 145, 255, .16); }
+  .mini { display: block; margin-top: 4px; font-size: 11px; color: #b07b2e; }
+  .d-main { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .day-row.is-today .d-main { color: #4f6ef7; }
+  .d-sub { margin-top: 5px; font-size: 12px; color: #9aa3b8; display: flex; gap: 5px; flex-wrap: wrap; align-items: center; }
+  .tag { font-size: 10.5px; padding: 1px 6px; border-radius: 999px; background: #eef2ff; color: #4f6ef7; font-weight: 600; }
+  .tag.wk { background: #fff3e6; color: #d97a1f; }
+  .tag.today { background: #e9f9f1; color: #0e9f6e; }
+  .value { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .value.muted { color: #c3cad9; font-weight: 500; }
+  .icon-btn {
+    width: 32px; height: 32px; border-radius: 10px; border: 1px solid #e6eaf4;
+    background: #f8faff; color: #7a839a; cursor: pointer; font-size: 14px; line-height: 1;
+    display: inline-flex; align-items: center; justify-content: center;
+  }
+  .icon-btn:hover { color: #e0563e; border-color: #ffd3c8; background: #fff5f1; }
+  .empty { padding: 34px 10px; text-align: center; color: #9aa3b8; font-size: 14px; }
+
+  /* 工时统计 */
+  .stats-card {
+    background: #fff; border-radius: 22px; padding: 22px;
+    border: 1px solid #eef1f8;
+    box-shadow: 0 18px 45px -32px rgba(30, 41, 80, .4);
+  }
+  .stats-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+  .stats-head h2 { margin: 0; font-size: 18px; }
+  .stats-note { font-size: 12px; color: #9aa3b8; }
+  .stats-hero {
+    display: flex; align-items: center; gap: 28px; flex-wrap: wrap;
+    margin-top: 14px; padding: 16px 18px; border-radius: 16px;
+    background: linear-gradient(135deg, #f2f5ff, #faf7ff);
+    border: 1px solid #e8ecff;
+  }
+  .stats-main { display: flex; flex-direction: column; gap: 4px; min-width: 150px; }
+  .stats-label { font-size: 12.5px; color: #7a839a; }
+  .stats-value {
+    font-size: 34px; font-weight: 700; letter-spacing: .5px; line-height: 1.15;
+    background: linear-gradient(135deg, #4f6ef7, #9a5bff);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    font-variant-numeric: tabular-nums;
+  }
+  .stats-side { display: flex; gap: 10px 26px; flex-wrap: wrap; font-size: 12.5px; color: #7a839a; }
+  .stats-side b { display: block; margin-top: 3px; font-size: 16px; color: #1c2333; font-variant-numeric: tabular-nums; }
+  .month-stats { margin-top: 16px; display: flex; flex-direction: column; }
+  .ms-row {
+    display: grid; grid-template-columns: 96px 1fr 1fr 1fr 72px 72px 100px;
+    gap: 8px; align-items: center; width: 100%;
+    padding: 10px 12px; border: none; border-radius: 10px;
+    background: transparent; font-family: inherit; font-size: 13.5px;
+    color: #1c2333; text-align: left;
+  }
+  .ms-row.ms-head {
+    color: #9aa3b8; font-size: 12px; padding: 0 12px 8px;
+    border-bottom: 1px solid #eef1f8; border-radius: 0;
+  }
+  button.ms-row { cursor: pointer; transition: background .12s; }
+  button.ms-row:hover { background: #f7f9ff; }
+  button.ms-row.active { background: #eef2ff; }
+  .ms-month { font-weight: 600; font-variant-numeric: tabular-nums; }
+  .ms-eff { font-weight: 600; color: #4f6ef7; }
+  .ms-cell { font-variant-numeric: tabular-nums; }
+  .ms-row .muted { color: #c3cad9; }
+  .stats-empty { padding: 18px 10px 6px; text-align: center; color: #9aa3b8; font-size: 13px; }
+
+  .rules { margin-top: 18px; padding: 0 14px; border-radius: 14px; background: #fafbff; border: 1px solid #eef1f8; }
+  .rules summary { cursor: pointer; padding: 12px 0; font-size: 13px; color: #7a839a; font-weight: 600; list-style: none; }
+  .rules summary::-webkit-details-marker { display: none; }
+  .rules summary::before { content: "▸ "; }
+  .rules[open] summary::before { content: "▾ "; }
+  .rules ul { margin: 0 0 14px; padding-left: 20px; color: #6b7489; font-size: 12.5px; line-height: 1.9; }
+
+  .toast {
+    position: fixed; left: 50%; bottom: 28px; transform: translate(-50%, 16px);
+    background: rgba(28, 35, 51, .92); color: #fff; font-size: 13.5px;
+    padding: 11px 18px; border-radius: 12px; max-width: calc(100vw - 40px);
+    opacity: 0; pointer-events: none; transition: opacity .22s, transform .22s;
+    box-shadow: 0 14px 30px -14px rgba(0, 0, 0, .5); z-index: 99;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  @media (max-width: 760px) {
+    body { padding: 18px 12px 52px; }
+    .page-head h1 { font-size: 22px; }
+    .punch-card { padding: 20px; border-radius: 20px; }
+    .clock { font-size: 38px; }
+    .punch-btn { height: 52px; font-size: 16px; }
+    .list-card { padding: 16px; border-radius: 18px; }
+    .month-picker { width: 100%; }
+    .list-toolbar { flex-direction: column; }
+    .day-head { display: none; }
+    .day-list { margin-top: 14px; }
+    .day-row {
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 12px; padding: 14px; margin-bottom: 10px;
+      border: 1px solid #edf0f7; border-radius: 14px; background: #fdfdff;
+    }
+    .day-row:last-child { margin-bottom: 0; }
+    .day-row.is-today { background: linear-gradient(135deg, #f1f4ff, #fbfcff); border-color: #dfe6ff; }
+    .day-date { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; }
+    .d-sub { margin-top: 0; }
+    .day-row .cell:nth-of-type(2), .day-row .cell:nth-of-type(3) { grid-column: span 3; }
+    .day-row .stat { grid-column: span 2; background: #f6f8ff; border-radius: 10px; padding: 8px 10px; }
+    .day-row .ops { grid-column: 1 / -1; display: flex; justify-content: flex-end; }
+    .cell-label { display: block; font-size: 11px; color: #9aa3b8; margin-bottom: 4px; }
+    .stat .value { display: block; margin-top: 2px; }
+    .tag { font-size: 10px; }
+    .stats-card { padding: 16px; border-radius: 18px; }
+    .stats-hero { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 12px; padding: 14px 16px; }
+    .stats-main { min-width: 0; }
+    .stats-value { font-size: 28px; }
+    .stats-side { grid-column: 1 / -1; gap: 10px 20px; }
+    .ms-row {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px 8px; padding: 12px; margin-bottom: 8px;
+      border: 1px solid #edf0f7; border-radius: 12px;
+      background: #fdfdff; font-size: 13px;
+    }
+    .ms-row.ms-head { display: none; }
+    .ms-month { grid-column: 1 / -1; }
+    .ms-cell::before {
+      content: attr(data-label); display: block; margin-bottom: 3px;
+      font-size: 11px; color: #9aa3b8; font-weight: 400;
+    }
+    button.ms-row.active { background: #f0f3ff; border-color: #dfe6ff; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="page-head">
+    <div>
+      <h1>工时统计</h1>
+      <p class="sub">打卡记录 · 有效工时 · 加班补助</p>
+    </div>
+  </header>
+
+  <section class="punch-card">
+    <div class="clock-row">
+      <div class="clock" id="clock">--:--:--</div>
+      <div class="today-label" id="todayLabel"></div>
+    </div>
+    <div class="punch-status" id="punchStatus"></div>
+    <div class="punch-actions">
+      <button id="btnIn" class="punch-btn punch-in" type="button">上班打卡</button>
+      <button id="btnOut" class="punch-btn punch-out" type="button">下班打卡</button>
+    </div>
+    <p class="punch-hint">上班取当天首次打卡，下班取当天最后一次；次日 08:00 前的下班打卡自动计入前一天。</p>
+  </section>
+
+  <section class="stats-card">
+    <div class="stats-head">
+      <h2>工时统计</h2>
+      <span class="stats-note">截至今天</span>
+    </div>
+    <div class="stats-hero">
+      <div class="stats-main">
+        <span class="stats-label">累计有效工时</span>
+        <span class="stats-value" id="totalEffective">0h</span>
+      </div>
+      <div class="stats-main">
+        <span class="stats-label">累计加班时长</span>
+        <span class="stats-value" id="totalOvertime">0h</span>
+      </div>
+      <div class="stats-side" id="totalSide"></div>
+    </div>
+    <div class="month-stats" id="monthStats"></div>
+  </section>
+
+  <section class="list-card">
+    <div class="list-toolbar">
+      <div>
+        <h2>每日记录</h2>
+        <div class="summary" id="summary"></div>
+      </div>
+      <input type="month" id="monthPicker" class="month-picker" aria-label="选择月份">
+    </div>
+
+    <details class="add-box" id="addBox">
+      <summary>补录一天 / 手动添加</summary>
+      <form id="addForm" class="add-form">
+        <label>日期<input type="date" id="addDate" required></label>
+        <label>上班<input type="time" id="addStart" value="09:00" required></label>
+        <label>下班<input type="time" id="addEnd" value="18:00" required></label>
+        <button type="submit" class="add-btn">添加</button>
+      </form>
+    </details>
+
+    <div class="day-head">
+      <span>日期</span><span>上班</span><span>下班</span><span>有效工时</span><span>加班</span><span>补助</span><span></span>
+    </div>
+    <div id="dayList" class="day-list"></div>
+
+    <details class="rules">
+      <summary>规则说明</summary>
+      <ul>
+        <li>上班时间取当天第一次打卡，下班时间取当天最后一次打卡；次日 08:00 前的下班打卡计入前一天。</li>
+        <li>09:00 之前上班按 09:00 计算。</li>
+        <li>12:00–13:00 为午休；18:00–18:30 为晚餐休息。</li>
+        <li>18:30（含）之前下班：扣除午休后按最高 8h 计算有效工时；18:30 之后下班：扣除午休和晚餐休息，按实际时长计算。</li>
+        <li>工作日有效工时 ≥ 10.5h 补助 60 元；周六、周日有效工时 ≥ 8h 补助 60 元。</li>
+        <li>加班：工作日超出 8h 的部分满 1.5h 开始计入；周六、周日从 0.5h 起算；之后每满 0.5h 累加，不足 0.5h 舍去。</li>
+        <li>有效工时按 0.5h 向下取整，不满 0.5h 的部分不计入。</li>
+        <li>周末仅按周六、周日判断，不含法定节假日调休。</li>
+        <li>应出勤天数 = 当月周一至周五 − 法定节假日 + 调休上班日（已内置 2027 年放假安排）；建议日均工时 = 240h ÷ 应出勤天数。</li>
+        <li>所有打卡时间（含上下班）均可在下方表格中直接手动修改。</li>
+      </ul>
+    </details>
+  </section>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script src="calc.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  var W = window.WorkCalc;
+  var STORAGE_KEY = 'worktime.v2';
+  var WEEK_NAMES = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+
+  var state = loadState();
+  var el = {
+    clock: document.getElementById('clock'),
+    todayLabel: document.getElementById('todayLabel'),
+    punchStatus: document.getElementById('punchStatus'),
+    btnIn: document.getElementById('btnIn'),
+    btnOut: document.getElementById('btnOut'),
+    monthPicker: document.getElementById('monthPicker'),
+    summary: document.getElementById('summary'),
+    monthStats: document.getElementById('monthStats'),
+    totalEffective: document.getElementById('totalEffective'),
+    totalOvertime: document.getElementById('totalOvertime'),
+    totalSide: document.getElementById('totalSide'),
+    dayList: document.getElementById('dayList'),
+    addForm: document.getElementById('addForm'),
+    addDate: document.getElementById('addDate'),
+    addStart: document.getElementById('addStart'),
+    addEnd: document.getElementById('addEnd'),
+    addBox: document.getElementById('addBox'),
+    toast: document.getElementById('toast')
+  };
+
+  var lastDayKey = '';
+  var toastTimer = null;
+
+  init();
+
+  function init() {
+    var today = new Date();
+    el.monthPicker.value = W.dateKey(today).slice(0, 7);
+    el.addDate.value = W.dateKey(today);
+
+    el.btnIn.addEventListener('click', function () { punch('in'); });
+    el.btnOut.addEventListener('click', function () { punch('out'); });
+    el.monthPicker.addEventListener('change', function () {
+      renderList();
+      renderStats();
+    });
+    el.addForm.addEventListener('submit', onAddSubmit);
+    el.dayList.addEventListener('change', onDayInputChange);
+    el.dayList.addEventListener('click', onDayAction);
+    el.monthStats.addEventListener('click', onMonthStatClick);
+
+    tick();
+    setInterval(tick, 1000);
+    renderAll();
+  }
+
+  // 首次打开时写入已补录的 12 月打卡数据
+  function createSeedState() {
+    var seeds = [
+      [2026, 11, 1, 9, 18, 'in'],
+      [2026, 11, 1, 23, 56, 'out'],
+      [2026, 11, 2, 9, 11, 'in'],
+      [2026, 11, 2, 22, 44, 'out'],
+      [2026, 11, 3, 9, 28, 'in'],
+      [2026, 11, 4, 0, 37, 'out'],
+      [2026, 11, 4, 9, 25, 'in'],
+      [2026, 11, 4, 22, 33, 'out'],
+      [2026, 11, 5, 10, 16, 'in'],
+      [2026, 11, 5, 11, 1, 'in'],
+      [2026, 11, 5, 22, 30, 'out']
+    ];
+    return {
+      punches: seeds.map(function (s) {
+        return {
+          type: s[5],
+          ts: new Date(s[0], s[1], s[2], s[3], s[4]).getTime()
+        };
+      }),
+      overrides: {}
+    };
+  }
+
+  function loadState() {
+    try {
+      localStorage.removeItem('worktime.v1');
+    } catch (e) { /* 忽略 */ }
+    try {
+      var raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) {
+        var seeded = createSeedState();
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(seeded));
+        } catch (e) { /* 忽略 */ }
+        return seeded;
+      }
+      var data = JSON.parse(raw);
+      return {
+        punches: Array.isArray(data.punches) ? data.punches.filter(function (p) {
+          return p && (p.type === 'in' || p.type === 'out') && Number.isFinite(p.ts);
+        }) : [],
+        overrides: data.overrides && typeof data.overrides === 'object' ? data.overrides : {}
+      };
+    } catch (e) {
+      return { punches: [], overrides: {} };
+    }
+  }
+
+  function saveState() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch (e) { /* 隐私模式下写入失败时忽略 */ }
+  }
+
+  function todayKey() {
+    return W.dateKey(new Date());
+  }
+
+  function tick() {
+    var now = new Date();
+    el.clock.textContent = W.pad2(now.getHours()) + ':' + W.pad2(now.getMinutes()) + ':' + W.pad2(now.getSeconds());
+    el.todayLabel.textContent = formatDateLabel(W.dateKey(now));
+    var key = W.dateKey(now);
+    if (key !== lastDayKey) {
+      lastDayKey = key;
+      renderAll();
+    }
+  }
+
+  function formatDateLabel(key) {
+    var d = W.parseDateKey(key);
+    var label = d.getFullYear() + '年' + (d.getMonth() + 1) + '月' + d.getDate() + '日 · ' + WEEK_NAMES[d.getDay()];
+    if (W.isWeekend(key)) label += ' · 周末';
+    return label;
+  }
+
+  // 下班打卡在次日 08:00 前，归属前一天
+  function attributionKey(type, ts) {
+    var d = new Date(ts);
+    if (type === 'out' && d.getHours() < 8) {
+      return W.dateKey(new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1));
+    }
+    return W.dateKey(d);
+  }
+
+  function buildPunchMap() {
+    var map = {};
+    state.punches.forEach(function (p) {
+      var key = attributionKey(p.type, p.ts);
+      var d = new Date(p.ts);
+      var mod = d.getHours() * 60 + d.getMinutes();
+      var rec = map[key] || (map[key] = {});
+      if (p.type === 'in') {
+        if (!rec.start || p.ts < rec.start.ts) rec.start = { ts: p.ts, min: mod };
+      } else {
+        if (!rec.end || p.ts > rec.end.ts) rec.end = { ts: p.ts, min: mod };
+      }
+    });
+    return map;
+  }
+
+  function resolveTimes(key, punchMap) {
+    var ov = state.overrides[key] || {};
+    var rec = punchMap[key] || {};
+    return {
+      startMin: ov.start != null ? ov.start : (rec.start ? rec.start.min : null),
+      endMin: ov.end != null ? ov.end : (rec.end ? rec.end.min : null),
+      hasOverride: ov.start != null || ov.end != null,
+      hasPunch: !!(rec.start || rec.end)
+    };
+  }
+
+  function punch(type) {
+    var ts = Date.now();
+    state.punches.push({ type: type, ts: ts });
+    saveState();
+    renderAll();
+
+    var d = new Date(ts);
+    var time = W.pad2(d.getHours()) + ':' + W.pad2(d.getMinutes());
+    if (type === 'in') {
+      toast('上班打卡 ' + time + '（当天首次打卡为准）');
+    } else {
+      var key = attributionKey('out', ts);
+      if (key !== W.dateKey(d)) {
+        toast('下班打卡 ' + time + '，已计入 ' + key + ' 的下班时间');
+      } else {
+        toast('下班打卡 ' + time + '（当天最后一次为准）');
+      }
+    }
+  }
+
+  function renderAll() {
+    renderPunchCard();
+    renderList();
+    renderStats();
+  }
+
+  function renderPunchCard() {
+    var key = todayKey();
+    var punchMap = buildPunchMap();
+    var t = resolveTimes(key, punchMap);
+    var calc = W.calcDay(key, t.startMin, t.endMin);
+    var complete = t.startMin != null && t.endMin != null;
+
+    var startText = t.startMin == null ? '—'
+      : W.minutesToTime(t.startMin) + (t.startMin < W.EARLIEST_START_MIN ? '（按09:00计）' : '');
+    var endText = t.endMin == null ? '—'
+      : W.minutesToTime(t.endMin) + (t.endMin < 8 * 60 ? '（次日）' : '');
+
+    el.punchStatus.innerHTML = [
+      chip('上班', startText),
+      chip('下班', endText),
+      chip('有效工时', complete ? fmtHours(calc.effectiveMin) : '—'),
+      chip('加班', complete ? fmtHours(calc.overtimeMin) : '—'),
+      chip('补助', complete ? (calc.bonus ? '¥' + calc.bonus : '—') : '—')
+    ].join('');
+  }
+
+  function chip(label, value) {
+    return '<span class="chip"><span class="chip-label">' + label + '</span><b>' + value + '</b></span>';
+  }
+
+  function collectKeys(punchMap, month) {
+    var set = {};
+    Object.keys(punchMap).forEach(function (k) { set[k] = true; });
+    Object.keys(state.overrides).forEach(function (k) { set[k] = true; });
+    set[todayKey()] = true;
+    return Object.keys(set).filter(function (k) {
+      return k.indexOf(month + '-') === 0;
+    }).sort().reverse();
+  }
+
+  function renderList() {
+    var month = el.monthPicker.value || todayKey().slice(0, 7);
+    var punchMap = buildPunchMap();
+    var keys = collectKeys(punchMap, month);
+    renderSummary(keys, punchMap);
+
+    if (!keys.length) {
+      el.dayList.innerHTML = '<div class="empty">本月暂无记录，点击上方打卡，或用「补录一天」添加。</div>';
+      return;
+    }
+    el.dayList.innerHTML = keys.map(function (key) {
+      return renderRow(key, punchMap);
+    }).join('');
+  }
+
+  function renderSummary(keys, punchMap) {
+    var eff = 0, ot = 0, bonus = 0, days = 0;
+    keys.forEach(function (key) {
+      var t = resolveTimes(key, punchMap);
+      if (t.startMin == null || t.endMin == null) return;
+      var c = W.calcDay(key, t.startMin, t.endMin);
+      eff += c.effectiveMin;
+      ot += c.overtimeMin;
+      bonus += c.bonus;
+      if (c.effectiveMin > 0) days++;
+    });
+    el.summary.innerHTML =
+      '<span>有效工时 <b>' + fmtHours(eff) + '</b></span>' +
+      '<span>加班 <b>' + fmtHours(ot) + '</b></span>' +
+      '<span>补助 <b>¥' + bonus + '</b></span>' +
+      '<span>出勤 <b>' + days + '</b> 天</span>';
+  }
+
+  // 按月统计 + 截至今天的累计汇总
+  function renderStats() {
+    var today = todayKey();
+    var punchMap = buildPunchMap();
+    var keySet = {};
+    Object.keys(punchMap).forEach(function (k) { keySet[k] = true; });
+    Object.keys(state.overrides).forEach(function (k) { keySet[k] = true; });
+
+    var total = { eff: 0, ot: 0, bonus: 0, days: 0 };
+    var months = {};
+    Object.keys(keySet).filter(function (k) {
+      return k <= today;
+    }).sort().reverse().forEach(function (key) {
+      var t = resolveTimes(key, punchMap);
+      if (t.startMin == null || t.endMin == null) return;
+      var c = W.calcDay(key, t.startMin, t.endMin);
+      if (c.effectiveMin <= 0) return;
+      var month = key.slice(0, 7);
+      var g = months[month] || (months[month] = { eff: 0, ot: 0, bonus: 0, days: 0 });
+      g.eff += c.effectiveMin;
+      g.ot += c.overtimeMin;
+      g.bonus += c.bonus;
+      g.days++;
+      total.eff += c.effectiveMin;
+      total.ot += c.overtimeMin;
+      total.bonus += c.bonus;
+      total.days++;
+    });
+
+    el.totalEffective.textContent = fmtHours(total.eff);
+    el.totalOvertime.textContent = fmtHours(total.ot);
+    el.totalSide.innerHTML =
+      '<div>累计补助<b>¥' + total.bonus + '</b></div>' +
+      '<div>累计出勤<b>' + total.days + ' 天</b></div>';
+
+    var monthKeys = Object.keys(months).sort().reverse();
+    if (!monthKeys.length) {
+      el.monthStats.innerHTML = '<div class="stats-empty">截至今天还没有工时记录</div>';
+      return;
+    }
+
+    var selected = el.monthPicker.value;
+    var html = '<div class="ms-row ms-head"><span>月份</span><span>有效工时</span><span>加班</span><span>补助</span><span>出勤</span><span>应出勤</span><span>建议日均</span></div>';
+    monthKeys.forEach(function (month) {
+      var g = months[month];
+      var workdays = W.workdaysInMonth(month);
+      html += '<button type="button" class="ms-row' + (month === selected ? ' active' : '') + '" data-month="' + month + '">' +
+        '<span class="ms-month">' + month + '</span>' +
+        '<span class="ms-cell ms-eff" data-label="有效工时">' + fmtHours(g.eff) + '</span>' +
+        '<span class="ms-cell" data-label="加班">' + fmtHours(g.ot) + '</span>' +
+        '<span class="ms-cell" data-label="补助">' + (g.bonus ? '¥' + g.bonus : '—') + '</span>' +
+        '<span class="ms-cell" data-label="出勤">' + g.days + ' 天</span>' +
+        '<span class="ms-cell" data-label="应出勤">' + workdays + ' 天</span>' +
+        '<span class="ms-cell" data-label="建议日均">' + fmtHours(W.suggestedDailyMinutesOf(month)) + '</span>' +
+      '</button>';
+    });
+    el.monthStats.innerHTML = html;
+  }
+
+  function onMonthStatClick(e) {
+    var row = e.target.closest ? e.target.closest('[data-month]') : null;
+    if (!row) return;
+    el.monthPicker.value = row.dataset.month;
+    renderList();
+    renderStats();
+    var listCard = document.querySelector('.list-card');
+    if (listCard) listCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function renderRow(key, punchMap) {
+    var t = resolveTimes(key, punchMap);
+    var calc = W.calcDay(key, t.startMin, t.endMin);
+    var complete = t.startMin != null && t.endMin != null;
+    var isToday = key === todayKey();
+    var d = W.parseDateKey(key);
+    var weekend = W.isWeekend(key);
+
+    var startVal = t.startMin != null ? W.minutesToTime(t.startMin) : '';
+    var endVal = t.endMin != null ? W.minutesToTime(t.endMin) : '';
+    var startHint = t.startMin != null && t.startMin < W.EARLIEST_START_MIN
+      ? '<span class="mini">按 09:00 计</span>' : '';
+    var endHint = t.endMin != null && t.endMin < 8 * 60
+      ? '<span class="mini">次日</span>' : '';
+
+    var tags = [];
+    if (isToday) tags.push('<span class="tag today">今天</span>');
+    if (weekend) tags.push('<span class="tag wk">周末</span>');
+    if (t.hasOverride) tags.push('<span class="tag">手动</span>');
+
+    var resetBtn = '';
+    if (t.hasOverride) {
+      var title = t.hasPunch ? '还原为打卡时间' : '删除这条补录';
+      resetBtn = '<button type="button" class="icon-btn" data-action="reset" data-key="' + key +
+        '" title="' + title + '">' + (t.hasPunch ? '↺' : '✕') + '</button>';
+    }
+
+    return '' +
+      '<div class="day-row' + (isToday ? ' is-today' : '') + '">' +
+        '<div class="cell date-cell">' +
+          '<div class="d-main">' + key.slice(5) + '</div>' +
+          '<div class="d-sub">' + WEEK_NAMES[d.getDay()] + tags.join('') + '</div>' +
+        '</div>' +
+        '<div class="cell">' +
+          '<span class="cell-label">上班</span>' +
+          '<input class="time-input" type="time" value="' + startVal + '" data-key="' + key + '" data-field="start">' +
+          startHint +
+        '</div>' +
+        '<div class="cell">' +
+          '<span class="cell-label">下班</span>' +
+          '<input class="time-input" type="time" value="' + endVal + '" data-key="' + key + '" data-field="end">' +
+          endHint +
+        '</div>' +
+        '<div class="cell stat"><span class="cell-label">有效工时</span><span class="value' + (complete ? '' : ' muted') + '">' +
+          (complete ? fmtHours(calc.effectiveMin) : '—') + '</span></div>' +
+        '<div class="cell stat"><span class="cell-label">加班</span><span class="value' + (complete ? '' : ' muted') + '">' +
+          (complete ? fmtHours(calc.overtimeMin) : '—') + '</span></div>' +
+        '<div class="cell stat"><span class="cell-label">补助</span><span class="value' + (complete ? '' : ' muted') + '">' +
+          (complete ? (calc.bonus ? '¥' + calc.bonus : '—') : '—') + '</span></div>' +
+        '<div class="cell ops">' + resetBtn + '</div>' +
+      '</div>';
+  }
+
+  function fmtHours(min) {
+    if (min == null || !Number.isFinite(min)) return '—';
+    var h = min / 60;
+    var rounded = Math.round(h * 100) / 100;
+    var text = String(rounded);
+    if (text.indexOf('.') !== -1) {
+      text = text.replace(/0+$/, '').replace(/\.$/, '');
+    }
+    return text + 'h';
+  }
+
+  function setOverride(key, field, value) {
+    if (!state.overrides[key]) state.overrides[key] = {};
+    var min = W.timeToMinutes(value);
+    if (min == null) {
+      delete state.overrides[key][field];
+    } else {
+      state.overrides[key][field] = min;
+    }
+    if (state.overrides[key].start == null && state.overrides[key].end == null) {
+      delete state.overrides[key];
+    }
+    saveState();
+    renderAll();
+  }
+
+  function onDayInputChange(e) {
+    var input = e.target.closest ? e.target.closest('input.time-input') : null;
+    if (!input) return;
+    setOverride(input.dataset.key, input.dataset.field, input.value);
+  }
+
+  function onDayAction(e) {
+    var btn = e.target.closest ? e.target.closest('[data-action="reset"]') : null;
+    if (!btn) return;
+    delete state.overrides[btn.dataset.key];
+    saveState();
+    renderAll();
+  }
+
+  function onAddSubmit(e) {
+    e.preventDefault();
+    var key = el.addDate.value;
+    var start = W.timeToMinutes(el.addStart.value);
+    var end = W.timeToMinutes(el.addEnd.value);
+    if (!key || start == null || end == null) return;
+
+    if (!state.overrides[key]) state.overrides[key] = {};
+    state.overrides[key].start = start;
+    state.overrides[key].end = end;
+    saveState();
+
+    el.monthPicker.value = key.slice(0, 7);
+    el.addBox.open = false;
+    renderAll();
+    toast('已添加 ' + key + ' 的记录');
+  }
+
+  function toast(text) {
+    el.toast.textContent = text;
+    el.toast.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () {
+      el.toast.classList.remove('show');
+    }, 2600);
+  }
+})();
+</script>
+</body>
+</html>
