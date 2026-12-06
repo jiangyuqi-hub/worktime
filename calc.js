@@ -1,0 +1,206 @@
+(function (global) {
+  'use strict';
+
+  var EARLIEST_START_MIN = 9 * 60;      // 最早上班时间 09:00，早于该时间按 09:00 计
+  var WEEKDAY_WORK_MIN = 8 * 60;        // 工作日标准有效工时 8h
+  var OVERTIME_START_MIN = 90;          // 加班满 1.5h 才开始计入
+  var WEEKEND_OVERTIME_START_MIN = 30;  // 周末加班满 0.5h 起算
+  var OVERTIME_STEP_MIN = 30;           // 之后每满 0.5h 累加
+  var EFFECTIVE_STEP_MIN = 30;          // 有效工时按 0.5h 向下取整
+  var WEEKDAY_BONUS_MIN = Math.round(10.5 * 60); // 工作日补助门槛 10.5h
+  var WEEKEND_BONUS_MIN = 8 * 60;       // 周末补助门槛 8h
+  var BONUS_AMOUNT = 60;                // 每日补助金额
+  var MONTH_TARGET_MIN = 240 * 60;      // 每月建议总工时 240h
+
+  // 2027 年法定节假日（依据国务院办公厅 2026-11-05 通知）
+  var HOLIDAYS_2027 = [
+    '2027-01-01', '2027-01-02', '2027-01-03',
+    '2027-02-05', '2027-02-06', '2027-02-07', '2027-02-08', '2027-02-09',
+    '2027-02-10', '2027-02-11', '2027-02-12', '2027-02-13',
+    '2027-04-03', '2027-04-04', '2027-04-05',
+    '2027-05-01', '2027-05-02', '2027-05-03', '2027-05-04', '2027-05-05',
+    '2027-06-09',
+    '2027-09-15',
+    '2027-10-01', '2027-10-02', '2027-10-03', '2027-10-04',
+    '2027-10-05', '2027-10-06', '2027-10-07'
+  ];
+  // 2027 年调休上班日（周末补班）
+  var MAKEUP_WORKDAYS_2027 = [
+    '2027-01-31', '2027-02-14', '2027-05-08', '2027-09-26', '2027-10-09'
+  ];
+  var HOLIDAY_SET = {};
+  var MAKEUP_SET = {};
+  HOLIDAYS_2027.forEach(function (k) { HOLIDAY_SET[k] = true; });
+  MAKEUP_WORKDAYS_2027.forEach(function (k) { MAKEUP_SET[k] = true; });
+
+  function pad2(n) {
+    return (n < 10 ? '0' : '') + n;
+  }
+
+  function dateKey(date) {
+    return date.getFullYear() + '-' + pad2(date.getMonth() + 1) + '-' + pad2(date.getDate());
+  }
+
+  function parseDateKey(key) {
+    var parts = key.split('-').map(Number);
+    return new Date(parts[0], parts[1] - 1, parts[2]);
+  }
+
+  function isWeekend(key) {
+    var day = parseDateKey(key).getDay();
+    return day === 0 || day === 6;
+  }
+
+  function timeToMinutes(value) {
+    if (!value) return null;
+    var m = /^(\d{1,2}):(\d{2})$/.exec(value);
+    if (!m) return null;
+    var h = Number(m[1]);
+    var min = Number(m[2]);
+    if (h > 23 || min > 59) return null;
+    return h * 60 + min;
+  }
+
+  function minutesToTime(min) {
+    var v = ((Math.round(min) % 1440) + 1440) % 1440;
+    return pad2(Math.floor(v / 60)) + ':' + pad2(v % 60);
+  }
+
+  function overlapMs(aStart, aEnd, bStart, bEnd) {
+    return Math.max(0, Math.min(aEnd, bEnd) - Math.max(aStart, bStart));
+  }
+
+  // 逐个自然日累计与指定休息时段的重叠毫秒数
+  function breakMsBetween(startMs, endMs, breakStartMin, breakEndMin) {
+    var total = 0;
+    var cursor = new Date(startMs);
+    cursor.setHours(0, 0, 0, 0);
+    var guard = 0;
+    while (cursor.getTime() < endMs && guard < 400) {
+      var y = cursor.getFullYear();
+      var mo = cursor.getMonth();
+      var d = cursor.getDate();
+      total += overlapMs(
+        startMs, endMs,
+        new Date(y, mo, d, 0, breakStartMin).getTime(),
+        new Date(y, mo, d, 0, breakEndMin).getTime()
+      );
+      cursor.setDate(cursor.getDate() + 1);
+      guard++;
+    }
+    return total;
+  }
+
+  // 有效工时（分钟）
+  // 09:00 前上班按 09:00 计；下班早于 08:00 视为次日。
+  // 18:30 及之前下班：扣除午休后按 8h 封顶（对应给定示例）；
+  // 18:30 之后下班：按实际时长扣除午休与晚餐休息。
+  // 最终按 0.5h 向下取整，不满 0.5h 的部分不计。
+  function effectiveMinutesOf(key, startMin, endMin) {
+    var day = parseDateKey(key);
+    var y = day.getFullYear();
+    var mo = day.getMonth();
+    var d = day.getDate();
+    var crossDay = endMin < 8 * 60;
+    var start = new Date(y, mo, d, 0, startMin);
+    var end = crossDay ? new Date(y, mo, d + 1, 0, endMin) : new Date(y, mo, d, 0, endMin);
+    var earliest = new Date(y, mo, d, 9, 0);
+    if (start < earliest) start = earliest;
+    if (end <= start) return 0;
+
+    var startMs = start.getTime();
+    var endMs = end.getTime();
+    var grossMin = (endMs - startMs) / 60000;
+    var lunchMin = breakMsBetween(startMs, endMs, 12 * 60, 13 * 60) / 60000;
+
+    var result;
+    if (!crossDay && endMin <= 18 * 60 + 30) {
+      result = Math.min(grossMin - lunchMin, WEEKDAY_WORK_MIN);
+    } else {
+      var dinnerMin = breakMsBetween(startMs, endMs, 18 * 60, 18 * 60 + 30) / 60000;
+      result = grossMin - lunchMin - dinnerMin;
+    }
+    result = Math.max(0, Math.round(result));
+    return Math.floor(result / EFFECTIVE_STEP_MIN) * EFFECTIVE_STEP_MIN;
+  }
+
+  // 加班时长（分钟）：工作日超出 8h 的部分满 1.5h 起算；
+  // 周末从 0.5h 起算；之后每满 0.5h 累加
+  function overtimeMinutesOf(effectiveMin, key) {
+    var weekend = isWeekend(key);
+    var start = weekend ? WEEKEND_OVERTIME_START_MIN : OVERTIME_START_MIN;
+    var raw = weekend ? effectiveMin : effectiveMin - WEEKDAY_WORK_MIN;
+    if (raw < start) return 0;
+    return start + Math.floor((raw - start) / OVERTIME_STEP_MIN) * OVERTIME_STEP_MIN;
+  }
+
+  function bonusOf(effectiveMin, key) {
+    var threshold = isWeekend(key) ? WEEKEND_BONUS_MIN : WEEKDAY_BONUS_MIN;
+    return effectiveMin >= threshold ? BONUS_AMOUNT : 0;
+  }
+
+  function calcDay(key, startMin, endMin) {
+    var complete = Number.isFinite(startMin) && Number.isFinite(endMin);
+    var effectiveMin = complete ? effectiveMinutesOf(key, startMin, endMin) : 0;
+    return {
+      weekend: isWeekend(key),
+      complete: complete,
+      effectiveMin: effectiveMin,
+      overtimeMin: complete ? overtimeMinutesOf(effectiveMin, key) : 0,
+      bonus: complete ? bonusOf(effectiveMin, key) : 0
+    };
+  }
+
+  // 当月应出勤天数：周一至周五，扣除法定节假日，加上调休上班日
+  function workdaysInMonth(monthKey) {
+    var parts = monthKey.split('-').map(Number);
+    var year = parts[0];
+    var month = parts[1];
+    var daysInMonth = new Date(year, month, 0).getDate();
+    var count = 0;
+    for (var d = 1; d <= daysInMonth; d++) {
+      var date = new Date(year, month - 1, d);
+      var key = dateKey(date);
+      var w = date.getDay();
+      var isWorkday = MAKEUP_SET[key] || (w !== 0 && w !== 6 && !HOLIDAY_SET[key]);
+      if (isWorkday) count++;
+    }
+    return count;
+  }
+
+  // 建议日均工时（分钟）= 240h / 当月应出勤天数
+  function suggestedDailyMinutesOf(monthKey) {
+    var days = workdaysInMonth(monthKey);
+    return days ? MONTH_TARGET_MIN / days : 0;
+  }
+
+  var api = {
+    EARLIEST_START_MIN: EARLIEST_START_MIN,
+    WEEKDAY_WORK_MIN: WEEKDAY_WORK_MIN,
+    OVERTIME_START_MIN: OVERTIME_START_MIN,
+    WEEKEND_OVERTIME_START_MIN: WEEKEND_OVERTIME_START_MIN,
+    OVERTIME_STEP_MIN: OVERTIME_STEP_MIN,
+    EFFECTIVE_STEP_MIN: EFFECTIVE_STEP_MIN,
+    WEEKDAY_BONUS_MIN: WEEKDAY_BONUS_MIN,
+    WEEKEND_BONUS_MIN: WEEKEND_BONUS_MIN,
+    BONUS_AMOUNT: BONUS_AMOUNT,
+    MONTH_TARGET_MIN: MONTH_TARGET_MIN,
+    pad2: pad2,
+    dateKey: dateKey,
+    parseDateKey: parseDateKey,
+    isWeekend: isWeekend,
+    timeToMinutes: timeToMinutes,
+    minutesToTime: minutesToTime,
+    effectiveMinutesOf: effectiveMinutesOf,
+    overtimeMinutesOf: overtimeMinutesOf,
+    bonusOf: bonusOf,
+    calcDay: calcDay,
+    workdaysInMonth: workdaysInMonth,
+    suggestedDailyMinutesOf: suggestedDailyMinutesOf
+  };
+
+  global.WorkCalc = api;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = api;
+  }
+})(typeof window !== 'undefined' ? window : globalThis);
