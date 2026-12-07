@@ -91,12 +91,30 @@
     return total;
   }
 
+  function overlapMin(aStart, aEnd, bStart, bEnd) {
+    return Math.max(0, Math.min(aEnd, bEnd) - Math.max(aStart, bStart));
+  }
+
+  // 请假时长（分钟）：扣除午休与晚餐休息，09:00 前按 09:00 起算，
+  // 按 0.5h 向下取整，与有效工时口径保持一致。
+  function leaveMinutesOf(startMin, endMin) {
+    if (!Number.isFinite(startMin) || !Number.isFinite(endMin) || endMin <= startMin) return 0;
+    var start = Math.max(startMin, EARLIEST_START_MIN);
+    if (endMin <= start) return 0;
+    var raw = endMin - start;
+    var lunchMin = overlapMin(start, endMin, 12 * 60, 13 * 60);
+    var dinnerMin = overlapMin(start, endMin, 18 * 60, 18 * 60 + 30);
+    var result = Math.max(0, raw - lunchMin - dinnerMin);
+    return Math.floor(result / EFFECTIVE_STEP_MIN) * EFFECTIVE_STEP_MIN;
+  }
+
   // 有效工时（分钟）
   // 09:00 前上班按 09:00 计；下班早于 08:00 视为次日。
   // 18:30 及之前下班：扣除午休后按 8h 封顶（对应给定示例）；
   // 18:30 之后下班：按实际时长扣除午休与晚餐休息。
+  // 传入 excludeStartMin / excludeEndMin 时，该时段（请假）从有效工时中扣除。
   // 最终按 0.5h 向下取整，不满 0.5h 的部分不计。
-  function effectiveMinutesOf(key, startMin, endMin) {
+  function effectiveMinutesOf(key, startMin, endMin, excludeStartMin, excludeEndMin) {
     var day = parseDateKey(key);
     var y = day.getFullYear();
     var mo = day.getMonth();
@@ -113,12 +131,28 @@
     var grossMin = (endMs - startMs) / 60000;
     var lunchMin = breakMsBetween(startMs, endMs, 12 * 60, 13 * 60) / 60000;
 
+    // 请假与上班时段重叠的部分已包含在上下班时长里，需要扣除；
+    // 落在午休/晚餐休息内的请假本来就不计时，无需重复扣除。
+    var excludedMin = 0;
+    if (Number.isFinite(excludeStartMin) && Number.isFinite(excludeEndMin) && excludeEndMin > excludeStartMin) {
+      var exStartMs = new Date(y, mo, d, 0, excludeStartMin).getTime();
+      var exEndMs = new Date(y, mo, d, 0, excludeEndMin).getTime();
+      var overlap = overlapMs(startMs, endMs, exStartMs, exEndMs) / 60000;
+      var overlapStart = Math.max(startMs, exStartMs);
+      var overlapEnd = Math.min(endMs, exEndMs);
+      var exLunchMin = overlapMs(overlapStart, overlapEnd,
+        new Date(y, mo, d, 12, 0).getTime(), new Date(y, mo, d, 13, 0).getTime()) / 60000;
+      var exDinnerMin = overlapMs(overlapStart, overlapEnd,
+        new Date(y, mo, d, 18, 0).getTime(), new Date(y, mo, d, 18, 30).getTime()) / 60000;
+      excludedMin = Math.max(0, overlap - exLunchMin - exDinnerMin);
+    }
+
     var result;
     if (!crossDay && endMin <= 18 * 60 + 30) {
-      result = Math.min(grossMin - lunchMin, WEEKDAY_WORK_MIN);
+      result = Math.min(grossMin - lunchMin - excludedMin, WEEKDAY_WORK_MIN);
     } else {
       var dinnerMin = breakMsBetween(startMs, endMs, 18 * 60, 18 * 60 + 30) / 60000;
-      result = grossMin - lunchMin - dinnerMin;
+      result = grossMin - lunchMin - dinnerMin - excludedMin;
     }
     result = Math.max(0, Math.round(result));
     return Math.floor(result / EFFECTIVE_STEP_MIN) * EFFECTIVE_STEP_MIN;
@@ -139,15 +173,47 @@
     return effectiveMin >= threshold ? BONUS_AMOUNT : 0;
   }
 
-  function calcDay(key, startMin, endMin) {
-    var complete = Number.isFinite(startMin) && Number.isFinite(endMin);
-    var effectiveMin = complete ? effectiveMinutesOf(key, startMin, endMin) : 0;
+  function calcDay(key, startMin, endMin, leaveStartMin, leaveEndMin) {
+    var hasLeave = Number.isFinite(leaveStartMin) && Number.isFinite(leaveEndMin) && leaveEndMin > leaveStartMin;
+    var leaveMin = hasLeave ? leaveMinutesOf(leaveStartMin, leaveEndMin) : 0;
+
+    // 没有上班打卡但有下班打卡时，请假最早时间视为上班打卡时间
+    var workStart = startMin;
+    if (!Number.isFinite(workStart) && hasLeave && Number.isFinite(endMin)) {
+      workStart = leaveStartMin;
+    }
+    var hasWork = Number.isFinite(workStart) && Number.isFinite(endMin);
+
+    // 实际出勤的有效工时（扣除与请假重叠的部分，请假不计加班）
+    var workEffectiveMin = hasWork
+      ? effectiveMinutesOf(key, workStart, endMin, leaveStartMin, leaveEndMin)
+      : 0;
+    // 请假时长同样计入有效工时，但不产生加班
+    var effectiveMin = workEffectiveMin + leaveMin;
+
+    var displayStart = null;
+    var displayEnd = null;
+    if (hasWork) {
+      displayStart = workStart;
+      displayEnd = endMin;
+    }
+    if (hasLeave) {
+      displayStart = displayStart == null ? leaveStartMin : Math.min(displayStart, leaveStartMin);
+      displayEnd = displayEnd == null ? leaveEndMin : Math.max(displayEnd, leaveEndMin);
+    }
+
     return {
       weekend: isWeekend(key),
-      complete: complete,
+      complete: hasWork || hasLeave,
+      hasWork: hasWork,
+      hasLeave: hasLeave,
+      startMin: displayStart,
+      endMin: displayEnd,
+      workEffectiveMin: workEffectiveMin,
+      leaveMin: leaveMin,
       effectiveMin: effectiveMin,
-      overtimeMin: complete ? overtimeMinutesOf(effectiveMin, key) : 0,
-      bonus: complete ? bonusOf(effectiveMin, key) : 0
+      overtimeMin: hasWork ? overtimeMinutesOf(workEffectiveMin, key) : 0,
+      bonus: (hasWork || hasLeave) ? bonusOf(effectiveMin, key) : 0
     };
   }
 
@@ -191,6 +257,7 @@
     isWeekend: isWeekend,
     timeToMinutes: timeToMinutes,
     minutesToTime: minutesToTime,
+    leaveMinutesOf: leaveMinutesOf,
     effectiveMinutesOf: effectiveMinutesOf,
     overtimeMinutesOf: overtimeMinutesOf,
     bonusOf: bonusOf,

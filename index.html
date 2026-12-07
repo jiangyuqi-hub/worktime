@@ -109,7 +109,7 @@
 
   .day-head, .day-row {
     display: grid;
-    grid-template-columns: 92px minmax(96px, 1fr) minmax(96px, 1fr) 86px 74px 70px 40px;
+    grid-template-columns: 92px minmax(90px, 1fr) minmax(90px, 1fr) minmax(142px, 1.4fr) 86px 74px 70px 40px;
     gap: 10px;
     align-items: center;
   }
@@ -129,11 +129,15 @@
   }
   .time-input:focus { border-color: #8ea4ff; box-shadow: 0 0 0 3px rgba(120, 145, 255, .16); }
   .mini { display: block; margin-top: 4px; font-size: 11px; color: #b07b2e; }
+  .leave-range { display: flex; align-items: center; gap: 6px; }
+  .leave-range .time-input { min-width: 0; padding-left: 7px; padding-right: 7px; }
+  .leave-sep { color: #b6bdcf; font-size: 12px; flex: none; }
   .d-main { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
   .day-row.is-today .d-main { color: #4f6ef7; }
   .d-sub { margin-top: 5px; font-size: 12px; color: #9aa3b8; display: flex; gap: 5px; flex-wrap: wrap; align-items: center; }
   .tag { font-size: 10.5px; padding: 1px 6px; border-radius: 999px; background: #eef2ff; color: #4f6ef7; font-weight: 600; }
   .tag.wk { background: #fff3e6; color: #d97a1f; }
+  .tag.leave { background: #e8f7ff; color: #1f8fd9; }
   .tag.today { background: #e9f9f1; color: #0e9f6e; }
   .value { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
   .value.muted { color: #c3cad9; font-weight: 500; }
@@ -172,7 +176,7 @@
   .stats-side b { display: block; margin-top: 3px; font-size: 16px; color: #1c2333; font-variant-numeric: tabular-nums; }
   .month-stats { margin-top: 16px; display: flex; flex-direction: column; }
   .ms-row {
-    display: grid; grid-template-columns: 96px 1fr 1fr 1fr 72px 72px 100px;
+    display: grid; grid-template-columns: 76px minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) 66px 58px 62px 82px;
     gap: 8px; align-items: center; width: 100%;
     padding: 10px 12px; border: none; border-radius: 10px;
     background: transparent; font-family: inherit; font-size: 13.5px;
@@ -187,6 +191,7 @@
   button.ms-row.active { background: #eef2ff; }
   .ms-month { font-weight: 600; font-variant-numeric: tabular-nums; }
   .ms-eff { font-weight: 600; color: #4f6ef7; }
+  .ms-yx { font-weight: 600; color: #1f8fd9; }
   .ms-cell { font-variant-numeric: tabular-nums; }
   .ms-row .muted { color: #c3cad9; }
   .stats-empty { padding: 18px 10px 6px; text-align: center; color: #9aa3b8; font-size: 13px; }
@@ -227,16 +232,17 @@
     .day-row.is-today { background: linear-gradient(135deg, #f1f4ff, #fbfcff); border-color: #dfe6ff; }
     .day-date { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; }
     .d-sub { margin-top: 0; }
-    .day-row .cell:nth-of-type(2), .day-row .cell:nth-of-type(3) { grid-column: span 3; }
+    .day-row .start-cell, .day-row .end-cell { grid-column: span 3; }
+    .day-row .leave-cell { grid-column: 1 / -1; }
     .day-row .stat { grid-column: span 2; background: #f6f8ff; border-radius: 10px; padding: 8px 10px; }
     .day-row .ops { grid-column: 1 / -1; display: flex; justify-content: flex-end; }
     .cell-label { display: block; font-size: 11px; color: #9aa3b8; margin-bottom: 4px; }
     .stat .value { display: block; margin-top: 2px; }
     .tag { font-size: 10px; }
     .stats-card { padding: 16px; border-radius: 18px; }
-    .stats-hero { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 12px; padding: 14px 16px; }
+    .stats-hero { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 10px; padding: 14px 16px; }
     .stats-main { min-width: 0; }
-    .stats-value { font-size: 28px; }
+    .stats-value { font-size: 24px; }
     .stats-side { grid-column: 1 / -1; gap: 10px 20px; }
     .ms-row {
       grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -290,6 +296,10 @@
         <span class="stats-label">累计加班时长</span>
         <span class="stats-value" id="totalOvertime">0h</span>
       </div>
+      <div class="stats-main">
+        <span class="stats-label">累计云效工时</span>
+        <span class="stats-value" id="totalYunxiao">0h</span>
+      </div>
       <div class="stats-side" id="totalSide"></div>
     </div>
     <div class="month-stats" id="monthStats"></div>
@@ -308,14 +318,16 @@
       <summary>补录一天 / 手动添加</summary>
       <form id="addForm" class="add-form">
         <label>日期<input type="date" id="addDate" required></label>
-        <label>上班<input type="time" id="addStart" value="09:00" required></label>
-        <label>下班<input type="time" id="addEnd" value="18:00" required></label>
+        <label>上班<input type="time" id="addStart" value="09:00"></label>
+        <label>下班<input type="time" id="addEnd" value="18:00"></label>
+        <label>请假起<input type="time" id="addLeaveStart"></label>
+        <label>请假止<input type="time" id="addLeaveEnd"></label>
         <button type="submit" class="add-btn">添加</button>
       </form>
     </details>
 
     <div class="day-head">
-      <span>日期</span><span>上班</span><span>下班</span><span>有效工时</span><span>加班</span><span>补助</span><span></span>
+      <span>日期</span><span>上班</span><span>下班</span><span>请假</span><span>有效工时</span><span>加班</span><span>补助</span><span></span>
     </div>
     <div id="dayList" class="day-list"></div>
 
@@ -323,6 +335,8 @@
       <summary>规则说明</summary>
       <ul>
         <li>上班时间取当天第一次打卡，下班时间取当天最后一次打卡；次日 08:00 前的下班打卡计入前一天。</li>
+        <li>可记录每日请假起止时间，请假最早时间视为上班打卡时间；请假时长计入有效工时与餐补，但不计入加班。</li>
+        <li>云效工时 = 累计加班时长 − 累计调休（请假）时长，请假时长不计入云效工时。</li>
         <li>09:00 之前上班按 09:00 计算。</li>
         <li>12:00–13:00 为午休；18:00–18:30 为晚餐休息。</li>
         <li>18:30（含）之前下班：扣除午休后按最高 8h 计算有效工时；18:30 之后下班：扣除午休和晚餐休息，按实际时长计算。</li>
@@ -360,12 +374,15 @@
     monthStats: document.getElementById('monthStats'),
     totalEffective: document.getElementById('totalEffective'),
     totalOvertime: document.getElementById('totalOvertime'),
+    totalYunxiao: document.getElementById('totalYunxiao'),
     totalSide: document.getElementById('totalSide'),
     dayList: document.getElementById('dayList'),
     addForm: document.getElementById('addForm'),
     addDate: document.getElementById('addDate'),
     addStart: document.getElementById('addStart'),
     addEnd: document.getElementById('addEnd'),
+    addLeaveStart: document.getElementById('addLeaveStart'),
+    addLeaveEnd: document.getElementById('addLeaveEnd'),
     addBox: document.getElementById('addBox'),
     toast: document.getElementById('toast')
   };
@@ -418,7 +435,8 @@
           ts: new Date(s[0], s[1], s[2], s[3], s[4]).getTime()
         };
       }),
-      overrides: {}
+      overrides: {},
+      leaves: {}
     };
   }
 
@@ -440,10 +458,11 @@
         punches: Array.isArray(data.punches) ? data.punches.filter(function (p) {
           return p && (p.type === 'in' || p.type === 'out') && Number.isFinite(p.ts);
         }) : [],
-        overrides: data.overrides && typeof data.overrides === 'object' ? data.overrides : {}
+        overrides: data.overrides && typeof data.overrides === 'object' ? data.overrides : {},
+        leaves: data.leaves && typeof data.leaves === 'object' ? data.leaves : {}
       };
     } catch (e) {
-      return { punches: [], overrides: {} };
+      return { punches: [], overrides: {}, leaves: {} };
     }
   }
 
@@ -511,6 +530,31 @@
     };
   }
 
+  function leaveOf(key) {
+    var lv = state.leaves[key] || {};
+    var start = Number.isFinite(lv.start) ? lv.start : null;
+    var end = Number.isFinite(lv.end) ? lv.end : null;
+    return {
+      start: start,
+      end: end,
+      valid: start != null && end != null && end > start
+    };
+  }
+
+  // 汇总某天的打卡、请假与计算结果
+  function resolveCalc(key, punchMap) {
+    var times = resolveTimes(key, punchMap);
+    var leave = leaveOf(key);
+    var calc = W.calcDay(
+      key,
+      times.startMin,
+      times.endMin,
+      leave.valid ? leave.start : null,
+      leave.valid ? leave.end : null
+    );
+    return { times: times, leave: leave, calc: calc };
+  }
+
   function punch(type) {
     var ts = Date.now();
     state.punches.push({ type: type, ts: ts });
@@ -540,22 +584,34 @@
   function renderPunchCard() {
     var key = todayKey();
     var punchMap = buildPunchMap();
-    var t = resolveTimes(key, punchMap);
-    var calc = W.calcDay(key, t.startMin, t.endMin);
-    var complete = t.startMin != null && t.endMin != null;
+    var r = resolveCalc(key, punchMap);
+    var calc = r.calc;
 
-    var startText = t.startMin == null ? '—'
-      : W.minutesToTime(t.startMin) + (t.startMin < W.EARLIEST_START_MIN ? '（按09:00计）' : '');
-    var endText = t.endMin == null ? '—'
-      : W.minutesToTime(t.endMin) + (t.endMin < 8 * 60 ? '（次日）' : '');
+    var startNote = '';
+    var endNote = '';
+    if (calc.startMin != null && calc.startMin < W.EARLIEST_START_MIN) {
+      startNote = '（按09:00计）';
+    } else if (calc.hasLeave && (r.times.startMin == null || r.leave.start < r.times.startMin)) {
+      startNote = '（请假）';
+    }
+    if (calc.endMin != null && calc.hasLeave && (r.times.endMin == null || r.leave.end > r.times.endMin)) {
+      endNote = '（请假）';
+    } else if (calc.endMin != null && calc.endMin < 8 * 60) {
+      endNote = '（次日）';
+    }
 
-    el.punchStatus.innerHTML = [
+    var startText = calc.startMin == null ? '—' : W.minutesToTime(calc.startMin) + startNote;
+    var endText = calc.endMin == null ? '—' : W.minutesToTime(calc.endMin) + endNote;
+
+    var chips = [
       chip('上班', startText),
-      chip('下班', endText),
-      chip('有效工时', complete ? fmtHours(calc.effectiveMin) : '—'),
-      chip('加班', complete ? fmtHours(calc.overtimeMin) : '—'),
-      chip('补助', complete ? (calc.bonus ? '¥' + calc.bonus : '—') : '—')
-    ].join('');
+      chip('下班', endText)
+    ];
+    if (calc.hasLeave) chips.push(chip('请假', fmtHours(calc.leaveMin)));
+    chips.push(chip('有效工时', calc.complete ? fmtHours(calc.effectiveMin) : '—'));
+    chips.push(chip('加班', calc.complete ? fmtHours(calc.overtimeMin) : '—'));
+    chips.push(chip('补助', calc.complete ? (calc.bonus ? '¥' + calc.bonus : '—') : '—'));
+    el.punchStatus.innerHTML = chips.join('');
   }
 
   function chip(label, value) {
@@ -566,6 +622,7 @@
     var set = {};
     Object.keys(punchMap).forEach(function (k) { set[k] = true; });
     Object.keys(state.overrides).forEach(function (k) { set[k] = true; });
+    Object.keys(state.leaves).forEach(function (k) { set[k] = true; });
     set[todayKey()] = true;
     return Object.keys(set).filter(function (k) {
       return k.indexOf(month + '-') === 0;
@@ -588,19 +645,20 @@
   }
 
   function renderSummary(keys, punchMap) {
-    var eff = 0, ot = 0, bonus = 0, days = 0;
+    var eff = 0, ot = 0, bonus = 0, days = 0, leave = 0;
     keys.forEach(function (key) {
-      var t = resolveTimes(key, punchMap);
-      if (t.startMin == null || t.endMin == null) return;
-      var c = W.calcDay(key, t.startMin, t.endMin);
+      var c = resolveCalc(key, punchMap).calc;
+      if (!c.complete) return;
       eff += c.effectiveMin;
       ot += c.overtimeMin;
       bonus += c.bonus;
-      if (c.effectiveMin > 0) days++;
+      leave += c.leaveMin;
+      if (c.hasWork && c.effectiveMin > 0) days++;
     });
     el.summary.innerHTML =
       '<span>有效工时 <b>' + fmtHours(eff) + '</b></span>' +
       '<span>加班 <b>' + fmtHours(ot) + '</b></span>' +
+      '<span>请假 <b>' + fmtHours(leave) + '</b></span>' +
       '<span>补助 <b>¥' + bonus + '</b></span>' +
       '<span>出勤 <b>' + days + '</b> 天</span>';
   }
@@ -612,33 +670,37 @@
     var keySet = {};
     Object.keys(punchMap).forEach(function (k) { keySet[k] = true; });
     Object.keys(state.overrides).forEach(function (k) { keySet[k] = true; });
+    Object.keys(state.leaves).forEach(function (k) { keySet[k] = true; });
 
-    var total = { eff: 0, ot: 0, bonus: 0, days: 0 };
+    var total = { eff: 0, ot: 0, bonus: 0, days: 0, leave: 0 };
     var months = {};
     Object.keys(keySet).filter(function (k) {
       return k <= today;
     }).sort().reverse().forEach(function (key) {
-      var t = resolveTimes(key, punchMap);
-      if (t.startMin == null || t.endMin == null) return;
-      var c = W.calcDay(key, t.startMin, t.endMin);
-      if (c.effectiveMin <= 0) return;
+      var c = resolveCalc(key, punchMap).calc;
+      if (!c.complete) return;
+      if (c.effectiveMin <= 0 && c.leaveMin <= 0) return;
       var month = key.slice(0, 7);
-      var g = months[month] || (months[month] = { eff: 0, ot: 0, bonus: 0, days: 0 });
+      var g = months[month] || (months[month] = { eff: 0, ot: 0, bonus: 0, days: 0, leave: 0 });
       g.eff += c.effectiveMin;
       g.ot += c.overtimeMin;
+      g.leave += c.leaveMin;
       g.bonus += c.bonus;
-      g.days++;
+      if (c.hasWork && c.effectiveMin > 0) g.days++;
       total.eff += c.effectiveMin;
       total.ot += c.overtimeMin;
+      total.leave += c.leaveMin;
       total.bonus += c.bonus;
-      total.days++;
+      if (c.hasWork && c.effectiveMin > 0) total.days++;
     });
 
     el.totalEffective.textContent = fmtHours(total.eff);
     el.totalOvertime.textContent = fmtHours(total.ot);
+    el.totalYunxiao.textContent = fmtHours(total.ot - total.leave);
     el.totalSide.innerHTML =
       '<div>累计补助<b>¥' + total.bonus + '</b></div>' +
-      '<div>累计出勤<b>' + total.days + ' 天</b></div>';
+      '<div>累计出勤<b>' + total.days + ' 天</b></div>' +
+      '<div>累计请假<b>' + fmtHours(total.leave) + '</b></div>';
 
     var monthKeys = Object.keys(months).sort().reverse();
     if (!monthKeys.length) {
@@ -647,7 +709,7 @@
     }
 
     var selected = el.monthPicker.value;
-    var html = '<div class="ms-row ms-head"><span>月份</span><span>有效工时</span><span>加班</span><span>补助</span><span>出勤</span><span>应出勤</span><span>建议日均</span></div>';
+    var html = '<div class="ms-row ms-head"><span>月份</span><span>有效工时</span><span>加班</span><span>请假</span><span>云效</span><span>补助</span><span>出勤</span><span>应出勤</span><span>建议日均</span></div>';
     monthKeys.forEach(function (month) {
       var g = months[month];
       var workdays = W.workdaysInMonth(month);
@@ -655,6 +717,8 @@
         '<span class="ms-month">' + month + '</span>' +
         '<span class="ms-cell ms-eff" data-label="有效工时">' + fmtHours(g.eff) + '</span>' +
         '<span class="ms-cell" data-label="加班">' + fmtHours(g.ot) + '</span>' +
+        '<span class="ms-cell" data-label="请假">' + fmtHours(g.leave) + '</span>' +
+        '<span class="ms-cell ms-yx" data-label="云效工时">' + fmtHours(g.ot - g.leave) + '</span>' +
         '<span class="ms-cell" data-label="补助">' + (g.bonus ? '¥' + g.bonus : '—') + '</span>' +
         '<span class="ms-cell" data-label="出勤">' + g.days + ' 天</span>' +
         '<span class="ms-cell" data-label="应出勤">' + workdays + ' 天</span>' +
@@ -675,28 +739,49 @@
   }
 
   function renderRow(key, punchMap) {
-    var t = resolveTimes(key, punchMap);
-    var calc = W.calcDay(key, t.startMin, t.endMin);
-    var complete = t.startMin != null && t.endMin != null;
+    var r = resolveCalc(key, punchMap);
+    var t = r.times;
+    var leave = r.leave;
+    var calc = r.calc;
+    var complete = calc.complete;
     var isToday = key === todayKey();
     var d = W.parseDateKey(key);
     var weekend = W.isWeekend(key);
 
-    var startVal = t.startMin != null ? W.minutesToTime(t.startMin) : '';
-    var endVal = t.endMin != null ? W.minutesToTime(t.endMin) : '';
-    var startHint = t.startMin != null && t.startMin < W.EARLIEST_START_MIN
-      ? '<span class="mini">按 09:00 计</span>' : '';
-    var endHint = t.endMin != null && t.endMin < 8 * 60
-      ? '<span class="mini">次日</span>' : '';
+    var startVal = t.startMin != null ? W.minutesToTime(t.startMin)
+      : (leave.valid ? W.minutesToTime(leave.start) : '');
+    var endVal = t.endMin != null ? W.minutesToTime(t.endMin)
+      : (leave.valid ? W.minutesToTime(leave.end) : '');
+    var startHint = '';
+    if (t.startMin != null && t.startMin < W.EARLIEST_START_MIN) {
+      startHint = '<span class="mini">按 09:00 计</span>';
+    } else if (leave.valid && (t.startMin == null || leave.start < t.startMin)) {
+      startHint = '<span class="mini">请假起 ' + W.minutesToTime(leave.start) + '</span>';
+    }
+    var endHint = '';
+    if (t.endMin != null && t.endMin < 8 * 60) {
+      endHint = '<span class="mini">次日</span>';
+    } else if (leave.valid && (t.endMin == null || leave.end > t.endMin)) {
+      endHint = '<span class="mini">请假止 ' + W.minutesToTime(leave.end) + '</span>';
+    }
+
+    var leaveStartVal = leave.start != null ? W.minutesToTime(leave.start) : '';
+    var leaveEndVal = leave.end != null ? W.minutesToTime(leave.end) : '';
+    var leaveHint = leave.valid
+      ? '<span class="mini">计入 ' + fmtHours(calc.leaveMin) + '</span>'
+      : (leave.start != null || leave.end != null ? '<span class="mini">请填完整起止时间</span>' : '');
 
     var tags = [];
     if (isToday) tags.push('<span class="tag today">今天</span>');
     if (weekend) tags.push('<span class="tag wk">周末</span>');
+    if (leave.valid) tags.push('<span class="tag leave">请假</span>');
     if (t.hasOverride) tags.push('<span class="tag">手动</span>');
 
     var resetBtn = '';
-    if (t.hasOverride) {
-      var title = t.hasPunch ? '还原为打卡时间' : '删除这条补录';
+    var hasLeaveInput = leave.start != null || leave.end != null;
+    if (t.hasOverride || hasLeaveInput) {
+      var hasSource = t.hasPunch || hasLeaveInput;
+      var title = hasSource ? '还原打卡时间并清除请假' : '删除这条补录';
       resetBtn = '<button type="button" class="icon-btn" data-action="reset" data-key="' + key +
         '" title="' + title + '">' + (t.hasPunch ? '↺' : '✕') + '</button>';
     }
@@ -707,15 +792,24 @@
           '<div class="d-main">' + key.slice(5) + '</div>' +
           '<div class="d-sub">' + WEEK_NAMES[d.getDay()] + tags.join('') + '</div>' +
         '</div>' +
-        '<div class="cell">' +
+        '<div class="cell start-cell">' +
           '<span class="cell-label">上班</span>' +
           '<input class="time-input" type="time" value="' + startVal + '" data-key="' + key + '" data-field="start">' +
           startHint +
         '</div>' +
-        '<div class="cell">' +
+        '<div class="cell end-cell">' +
           '<span class="cell-label">下班</span>' +
           '<input class="time-input" type="time" value="' + endVal + '" data-key="' + key + '" data-field="end">' +
           endHint +
+        '</div>' +
+        '<div class="cell leave-cell">' +
+          '<span class="cell-label">请假</span>' +
+          '<div class="leave-range">' +
+            '<input class="time-input" type="time" value="' + leaveStartVal + '" data-key="' + key + '" data-field="leaveStart" aria-label="请假开始">' +
+            '<span class="leave-sep">–</span>' +
+            '<input class="time-input" type="time" value="' + leaveEndVal + '" data-key="' + key + '" data-field="leaveEnd" aria-label="请假结束">' +
+          '</div>' +
+          leaveHint +
         '</div>' +
         '<div class="cell stat"><span class="cell-label">有效工时</span><span class="value' + (complete ? '' : ' muted') + '">' +
           (complete ? fmtHours(calc.effectiveMin) : '—') + '</span></div>' +
@@ -753,16 +847,40 @@
     renderAll();
   }
 
+  function setLeave(key, field, value) {
+    var rec = state.leaves[key] || {};
+    var prop = field === 'leaveStart' ? 'start' : 'end';
+    var min = W.timeToMinutes(value);
+    if (min == null) {
+      delete rec[prop];
+    } else {
+      rec[prop] = min;
+    }
+    if (rec.start == null && rec.end == null) {
+      delete state.leaves[key];
+    } else {
+      state.leaves[key] = rec;
+    }
+    saveState();
+    renderAll();
+  }
+
   function onDayInputChange(e) {
     var input = e.target.closest ? e.target.closest('input.time-input') : null;
     if (!input) return;
-    setOverride(input.dataset.key, input.dataset.field, input.value);
+    var field = input.dataset.field;
+    if (field === 'leaveStart' || field === 'leaveEnd') {
+      setLeave(input.dataset.key, field, input.value);
+    } else {
+      setOverride(input.dataset.key, field, input.value);
+    }
   }
 
   function onDayAction(e) {
     var btn = e.target.closest ? e.target.closest('[data-action="reset"]') : null;
     if (!btn) return;
     delete state.overrides[btn.dataset.key];
+    delete state.leaves[btn.dataset.key];
     saveState();
     renderAll();
   }
@@ -772,13 +890,41 @@
     var key = el.addDate.value;
     var start = W.timeToMinutes(el.addStart.value);
     var end = W.timeToMinutes(el.addEnd.value);
-    if (!key || start == null || end == null) return;
+    var leaveStart = W.timeToMinutes(el.addLeaveStart.value);
+    var leaveEnd = W.timeToMinutes(el.addLeaveEnd.value);
+    var hasWork = start != null && end != null;
+    var hasLeave = leaveStart != null && leaveEnd != null;
 
-    if (!state.overrides[key]) state.overrides[key] = {};
-    state.overrides[key].start = start;
-    state.overrides[key].end = end;
+    if (!key) return;
+    if ((leaveStart != null) !== (leaveEnd != null)) {
+      toast('请假需同时填写开始和结束时间');
+      return;
+    }
+    if (hasLeave && leaveEnd <= leaveStart) {
+      toast('请假结束时间需晚于开始时间');
+      return;
+    }
+    if (!hasWork && !hasLeave) {
+      toast('请填写上班/下班时间，或完整的请假起止时间');
+      return;
+    }
+
+    if (hasWork) {
+      if (!state.overrides[key]) state.overrides[key] = {};
+      state.overrides[key].start = start;
+      state.overrides[key].end = end;
+    } else {
+      delete state.overrides[key];
+    }
+    if (hasLeave) {
+      state.leaves[key] = { start: leaveStart, end: leaveEnd };
+    } else {
+      delete state.leaves[key];
+    }
     saveState();
 
+    el.addLeaveStart.value = '';
+    el.addLeaveEnd.value = '';
     el.monthPicker.value = key.slice(0, 7);
     el.addBox.open = false;
     renderAll();
