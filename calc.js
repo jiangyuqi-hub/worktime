@@ -212,7 +212,9 @@
       workEffectiveMin: workEffectiveMin,
       leaveMin: leaveMin,
       effectiveMin: effectiveMin,
-      overtimeMin: hasWork ? overtimeMinutesOf(workEffectiveMin, key) : 0,
+      // 加班按请假后的完整有效工时计算（如 09:00-22:30 计 12h，加班 4h）；
+      // 调休/请假在云效工时中再扣除。
+      overtimeMin: hasWork ? overtimeMinutesOf(effectiveMin, key) : 0,
       bonus: (hasWork || hasLeave) ? bonusOf(effectiveMin, key) : 0
     };
   }

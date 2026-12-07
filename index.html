@@ -335,8 +335,8 @@
       <summary>规则说明</summary>
       <ul>
         <li>上班时间取当天第一次打卡，下班时间取当天最后一次打卡；次日 08:00 前的下班打卡计入前一天。</li>
-        <li>可记录每日请假起止时间，请假最早时间视为上班打卡时间；请假时长计入有效工时与餐补，但不计入加班。</li>
-        <li>云效工时 = 累计加班时长 − 累计调休（请假）时长，请假时长不计入云效工时。</li>
+        <li>可记录每日请假起止时间，请假最早时间视为上班打卡时间；请假时长计入有效工时与餐补。</li>
+        <li>加班按请假后的完整有效工时计算；云效工时 = 累计加班时长 − 累计调休（请假）时长，请假时长不计入云效工时。</li>
         <li>09:00 之前上班按 09:00 计算。</li>
         <li>12:00–13:00 为午休；18:00–18:30 为晚餐休息。</li>
         <li>18:30（含）之前下班：扣除午休后按最高 8h 计算有效工时；18:30 之后下班：扣除午休和晚餐休息，按实际时长计算。</li>
@@ -748,10 +748,8 @@
     var d = W.parseDateKey(key);
     var weekend = W.isWeekend(key);
 
-    var startVal = t.startMin != null ? W.minutesToTime(t.startMin)
-      : (leave.valid ? W.minutesToTime(leave.start) : '');
-    var endVal = t.endMin != null ? W.minutesToTime(t.endMin)
-      : (leave.valid ? W.minutesToTime(leave.end) : '');
+    var startVal = calc.startMin != null ? W.minutesToTime(calc.startMin) : '';
+    var endVal = calc.endMin != null ? W.minutesToTime(calc.endMin) : '';
     var startHint = '';
     if (t.startMin != null && t.startMin < W.EARLIEST_START_MIN) {
       startHint = '<span class="mini">按 09:00 计</span>';
