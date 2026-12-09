@@ -236,6 +236,22 @@
     return count;
   }
 
+  // 指定日期区间内的应出勤天数：周一至周五，扣除法定节假日（不含周末与调休上班日）
+  function workdaysBetween(startKey, endKey) {
+    if (!startKey || !endKey || startKey > endKey) return 0;
+    var cursor = parseDateKey(startKey);
+    var end = parseDateKey(endKey);
+    var count = 0;
+    var guard = 0;
+    while (cursor <= end && guard < 4000) {
+      var w = cursor.getDay();
+      if (w !== 0 && w !== 6 && !HOLIDAY_SET[dateKey(cursor)]) count++;
+      cursor.setDate(cursor.getDate() + 1);
+      guard++;
+    }
+    return count;
+  }
+
   // 建议日均工时（分钟）= 240h / 当月应出勤天数
   function suggestedDailyMinutesOf(monthKey) {
     var days = workdaysInMonth(monthKey);
@@ -265,6 +281,7 @@
     bonusOf: bonusOf,
     calcDay: calcDay,
     workdaysInMonth: workdaysInMonth,
+    workdaysBetween: workdaysBetween,
     suggestedDailyMinutesOf: suggestedDailyMinutesOf
   };
 

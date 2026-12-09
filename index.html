@@ -196,6 +196,36 @@
   .ms-row .muted { color: #c3cad9; }
   .stats-empty { padding: 18px 10px 6px; text-align: center; color: #9aa3b8; font-size: 13px; }
 
+  /* 云同步 */
+  .sync-box {
+    margin-top: 14px; border: 1px dashed #d5ddef; border-radius: 14px;
+    padding: 0 14px; background: #fafbff;
+  }
+  .sync-box[open] { padding-bottom: 14px; }
+  .sync-box summary {
+    cursor: pointer; padding: 12px 0; font-size: 13px; color: #7a839a; font-weight: 600;
+    list-style: none;
+  }
+  .sync-box summary::-webkit-details-marker { display: none; }
+  .sync-box summary::before { content: "▸ "; }
+  .sync-box[open] summary::before { content: "▾ "; }
+  .sync-tip { margin: 0 0 10px; font-size: 12px; color: #9aa3b8; line-height: 1.7; }
+  .sync-form { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; }
+  .sync-form label { display: flex; flex-direction: column; gap: 5px; font-size: 12px; color: #7a839a; flex: 1 1 220px; min-width: 0; }
+  .sync-form input {
+    border: 1px solid #e3e8f4; border-radius: 10px; padding: 8px 10px;
+    font-family: inherit; font-size: 13.5px; background: #fff; outline: none; color: #1c2333;
+  }
+  .sync-form input:focus { border-color: #8ea4ff; box-shadow: 0 0 0 3px rgba(120, 145, 255, .16); }
+  .sync-secondary {
+    border: 1px solid #d5ddef; background: #fff; color: #4f6ef7; border-radius: 10px;
+    padding: 9px 14px; font-family: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+  }
+  .sync-secondary:hover { border-color: #b9c6ff; }
+  .sync-status { margin: 10px 0 0; font-size: 12px; color: #7a839a; line-height: 1.6; }
+  .sync-status.ok { color: #0e9f6e; }
+  .sync-status.err { color: #e0563e; }
+
   .rules { margin-top: 18px; padding: 0 14px; border-radius: 14px; background: #fafbff; border: 1px solid #eef1f8; }
   .rules summary { cursor: pointer; padding: 12px 0; font-size: 13px; color: #7a839a; font-weight: 600; list-style: none; }
   .rules summary::-webkit-details-marker { display: none; }
@@ -307,6 +337,19 @@
       <div class="stats-side" id="totalSide"></div>
     </div>
     <div class="month-stats" id="monthStats"></div>
+
+    <details class="sync-box" id="syncBox">
+      <summary>云同步（多设备）</summary>
+      <p class="sync-tip">记录会保存到你 GitHub 账号下的私有数据仓库；Token 只保存在本机浏览器，不会写进代码。请在另一台设备填写同一个 Token 和仓库名即可同步。</p>
+      <div class="sync-form">
+        <label>GitHub Token<input type="password" id="syncToken" placeholder="ghp_... / github_pat_..." autocomplete="off"></label>
+        <label>数据仓库<input type="text" id="syncRepo" placeholder="jiangyuqi-hub/worktime-data"></label>
+        <button id="syncSave" type="button" class="add-btn">保存并同步</button>
+        <button id="syncNow" type="button" class="sync-secondary">立即同步</button>
+        <button id="syncCopy" type="button" class="sync-secondary">复制手机同步链接</button>
+      </div>
+      <p class="sync-status" id="syncStatus">未开启云同步</p>
+    </details>
   </section>
 
   <section class="list-card">
@@ -349,6 +392,7 @@
         <li>有效工时按 0.5h 向下取整，不满 0.5h 的部分不计入。</li>
         <li>周末仅按周六、周日判断，不含法定节假日调休。</li>
         <li>应出勤天数 = 当月周一至周五 − 法定节假日 + 调休上班日（已内置 2027 年放假安排）；建议日均工时 = 240h ÷ 应出勤天数。</li>
+        <li>累计应出勤 = 首条记录所在月份至今天，周一至周五且非法定节假日（不含周末）；实出勤 = 有打卡记录的天数；日均工时 = 累计有效工时 ÷ 累计应出勤天数。</li>
         <li>所有打卡时间（含上下班）均可在下方表格中直接手动修改。</li>
       </ul>
     </details>
@@ -357,13 +401,16 @@
 
 <div id="toast" class="toast"></div>
 
-<script src="calc.js?v=20261207-2"></script>
+<script src="calc.js?v=20261209-1"></script>
 <script>
 (function () {
   'use strict';
 
   var W = window.WorkCalc;
   var STORAGE_KEY = 'worktime.v2';
+  var SYNC_KEY = 'worktime.sync.v1';
+  var SYNC_FILE = 'worktime.json';
+  var DEFAULT_SYNC_REPO = 'jiangyuqi-hub/worktime-data';
   var WEEK_NAMES = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
 
   var state = loadState();
@@ -389,11 +436,20 @@
     addLeaveStart: document.getElementById('addLeaveStart'),
     addLeaveEnd: document.getElementById('addLeaveEnd'),
     addBox: document.getElementById('addBox'),
+    syncBox: document.getElementById('syncBox'),
+    syncToken: document.getElementById('syncToken'),
+    syncRepo: document.getElementById('syncRepo'),
+    syncSave: document.getElementById('syncSave'),
+    syncNow: document.getElementById('syncNow'),
+    syncCopy: document.getElementById('syncCopy'),
+    syncStatus: document.getElementById('syncStatus'),
     toast: document.getElementById('toast')
   };
 
   var lastDayKey = '';
   var toastTimer = null;
+  var syncTimer = null;
+  var syncing = false;
 
   init();
 
@@ -413,9 +469,31 @@
     el.dayList.addEventListener('click', onDayAction);
     el.monthStats.addEventListener('click', onMonthStatClick);
 
+    el.syncSave.addEventListener('click', onSyncSave);
+    el.syncNow.addEventListener('click', function () { pullSync(true); });
+    el.syncCopy.addEventListener('click', onSyncCopy);
+
+    var syncConf = getSyncCfg();
+    el.syncToken.value = syncConf.token || '';
+    el.syncRepo.value = syncConf.repo || DEFAULT_SYNC_REPO;
+    var linkRepo = '';
+    try {
+      linkRepo = new URLSearchParams(location.search).get('repo') || '';
+    } catch (e) { /* 忽略 */ }
+    if (linkRepo) {
+      el.syncRepo.value = linkRepo;
+      el.syncBox.open = true;
+      setSyncStatus('已识别同步链接，请填入 GitHub Token 后点击「保存并同步」');
+    } else if (syncConf.token && syncConf.repo) {
+      setSyncStatus('已开启云同步，正在检查云端数据…');
+    }
+
     tick();
     setInterval(tick, 1000);
     renderAll();
+    if (syncConf.token && syncConf.repo) {
+      pullSync(false);
+    }
   }
 
   // 首次打开时写入已补录的 12 月打卡数据
@@ -445,6 +523,18 @@
     };
   }
 
+  function sanitizeState(data) {
+    data = data || {};
+    return {
+      punches: Array.isArray(data.punches) ? data.punches.filter(function (p) {
+        return p && (p.type === 'in' || p.type === 'out') && Number.isFinite(p.ts);
+      }) : [],
+      overrides: data.overrides && typeof data.overrides === 'object' ? data.overrides : {},
+      leaves: data.leaves && typeof data.leaves === 'object' ? data.leaves : {},
+      updatedAt: Number.isFinite(data.updatedAt) ? data.updatedAt : 0
+    };
+  }
+
   function loadState() {
     try {
       localStorage.removeItem('worktime.v1');
@@ -453,28 +543,237 @@
       var raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) {
         var seeded = createSeedState();
+        seeded.updatedAt = 0;
         try {
           localStorage.setItem(STORAGE_KEY, JSON.stringify(seeded));
         } catch (e) { /* 忽略 */ }
         return seeded;
       }
-      var data = JSON.parse(raw);
-      return {
-        punches: Array.isArray(data.punches) ? data.punches.filter(function (p) {
-          return p && (p.type === 'in' || p.type === 'out') && Number.isFinite(p.ts);
-        }) : [],
-        overrides: data.overrides && typeof data.overrides === 'object' ? data.overrides : {},
-        leaves: data.leaves && typeof data.leaves === 'object' ? data.leaves : {}
-      };
+      return sanitizeState(JSON.parse(raw));
     } catch (e) {
-      return { punches: [], overrides: {}, leaves: {} };
+      return sanitizeState(null);
     }
   }
 
-  function saveState() {
+  function writeLocal() {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch (e) { /* 隐私模式下写入失败时忽略 */ }
+  }
+
+  function saveState() {
+    state.updatedAt = Date.now();
+    writeLocal();
+    schedulePush();
+  }
+
+  // ---------- 云同步（GitHub 私有数据仓库）----------
+  function getSyncCfg() {
+    try {
+      return JSON.parse(localStorage.getItem(SYNC_KEY)) || {};
+    } catch (e) {
+      return {};
+    }
+  }
+
+  function setSyncCfg(cfg) {
+    try {
+      localStorage.setItem(SYNC_KEY, JSON.stringify(cfg));
+    } catch (e) { /* 忽略 */ }
+  }
+
+  function setSyncStatus(text, type) {
+    el.syncStatus.textContent = text;
+    el.syncStatus.className = 'sync-status' + (type ? ' ' + type : '');
+  }
+
+  function fmtSyncTime(ms) {
+    var d = new Date(ms || Date.now());
+    return (d.getMonth() + 1) + '-' + d.getDate() + ' ' + W.pad2(d.getHours()) + ':' + W.pad2(d.getMinutes());
+  }
+
+  function b64encode(str) {
+    return btoa(unescape(encodeURIComponent(str)));
+  }
+
+  function b64decode(str) {
+    return decodeURIComponent(escape(atob(str)));
+  }
+
+  function ghApi(path, opts) {
+    var cfg = getSyncCfg();
+    if (!cfg.token) return Promise.reject(new Error('请先填写 GitHub Token'));
+    opts = opts || {};
+    var headers = {
+      'Authorization': 'Bearer ' + cfg.token,
+      'Accept': 'application/vnd.github+json',
+      'Content-Type': 'application/json'
+    };
+    if (opts.headers) {
+      for (var k in opts.headers) headers[k] = opts.headers[k];
+    }
+    opts.headers = headers;
+    return fetch('https://api.github.com' + path, opts).then(function (res) {
+      return res.json().catch(function () { return {}; }).then(function (body) {
+        if (res.status === 404) return null;
+        if (!res.ok) {
+          var msg = body && body.message ? body.message : ('HTTP ' + res.status);
+          if (res.status === 401) msg = 'Token 无效或已过期';
+          if (res.status === 403) msg = 'Token 权限不足或触发限流';
+          throw new Error(msg);
+        }
+        return body;
+      });
+    });
+  }
+
+  function ensureSyncRepo() {
+    var cfg = getSyncCfg();
+    return ghApi('/repos/' + cfg.repo).then(function (info) {
+      if (info) return info;
+      var name = cfg.repo.split('/')[1] || cfg.repo;
+      return ghApi('/user/repos', {
+        method: 'POST',
+        body: JSON.stringify({ name: name, private: true, description: 'worktime sync data' })
+      });
+    });
+  }
+
+  function isSeedOnly(s) {
+    if (Object.keys(s.overrides || {}).length || Object.keys(s.leaves || {}).length) return false;
+    var seeds = createSeedState();
+    if (s.punches.length !== seeds.punches.length) return false;
+    var set = {};
+    seeds.punches.forEach(function (p) { set[p.type + '@' + p.ts] = 1; });
+    return s.punches.every(function (p) { return set[p.type + '@' + p.ts]; });
+  }
+
+  function pushSync() {
+    var cfg = getSyncCfg();
+    if (!cfg.token || !cfg.repo || syncing) return Promise.resolve(false);
+    syncing = true;
+    setSyncStatus('正在上传到云端…');
+    return ensureSyncRepo()
+      .then(function () {
+        return ghApi('/repos/' + cfg.repo + '/contents/' + SYNC_FILE);
+      })
+      .then(function (file) {
+        var body = {
+          message: 'sync ' + new Date().toISOString(),
+          content: b64encode(JSON.stringify(state))
+        };
+        if (file && file.sha) body.sha = file.sha;
+        return ghApi('/repos/' + cfg.repo + '/contents/' + SYNC_FILE, {
+          method: 'PUT',
+          body: JSON.stringify(body)
+        });
+      })
+      .then(function () {
+        setSyncStatus('已同步到云端（' + fmtSyncTime(state.updatedAt) + '）', 'ok');
+      })
+      .catch(function (e) {
+        setSyncStatus('上传失败：' + e.message, 'err');
+      })
+      .then(function () {
+        syncing = false;
+      });
+  }
+
+  function pullSync(manual) {
+    var cfg = getSyncCfg();
+    if (!cfg.token || !cfg.repo) {
+      if (manual) setSyncStatus('请先填写 GitHub Token 和数据仓库', 'err');
+      return Promise.resolve(false);
+    }
+    if (syncing) return Promise.resolve(false);
+    syncing = true;
+    setSyncStatus('正在同步…');
+    return ensureSyncRepo()
+      .then(function () {
+        return ghApi('/repos/' + cfg.repo + '/contents/' + SYNC_FILE);
+      })
+      .then(function (file) {
+        syncing = false;
+        if (!file || !file.content) {
+          setSyncStatus('云端暂无数据，正在上传本机记录…');
+          return pushSync();
+        }
+        var remote;
+        try {
+          remote = sanitizeState(JSON.parse(b64decode(file.content.replace(/\s/g, ''))));
+        } catch (e) {
+          throw new Error('云端数据解析失败');
+        }
+        var remoteHasData = remote.punches.length > 0 ||
+          Object.keys(remote.overrides).length > 0 ||
+          Object.keys(remote.leaves).length > 0;
+        if (remoteHasData && (remote.updatedAt > (state.updatedAt || 0) || isSeedOnly(state))) {
+          state = remote;
+          writeLocal();
+          renderAll();
+          setSyncStatus('已拉取云端数据（' + fmtSyncTime(state.updatedAt) + '）', 'ok');
+          return true;
+        }
+        if (remoteHasData && (state.updatedAt || 0) > remote.updatedAt) {
+          return pushSync();
+        }
+        var localHasData = state.punches.length > 0 ||
+          Object.keys(state.overrides).length > 0 ||
+          Object.keys(state.leaves).length > 0;
+        if (!remoteHasData && localHasData) {
+          return pushSync();
+        }
+        setSyncStatus('已是最新（' + fmtSyncTime(state.updatedAt) + '）', 'ok');
+        return true;
+      })
+      .catch(function (e) {
+        syncing = false;
+        setSyncStatus('同步失败：' + e.message, 'err');
+        return false;
+      });
+  }
+
+  function schedulePush() {
+    var cfg = getSyncCfg();
+    if (!cfg.token || !cfg.repo) return;
+    if (syncTimer) clearTimeout(syncTimer);
+    syncTimer = setTimeout(function () {
+      syncTimer = null;
+      pushSync();
+    }, 1200);
+  }
+
+  function onSyncSave() {
+    var token = el.syncToken.value.trim();
+    var repo = el.syncRepo.value.trim() || DEFAULT_SYNC_REPO;
+    if (!token) {
+      setSyncStatus('请先填写 GitHub Token', 'err');
+      return;
+    }
+    if (repo.split('/').length !== 2) {
+      setSyncStatus('数据仓库格式应为 owner/name', 'err');
+      return;
+    }
+    setSyncCfg({ token: token, repo: repo });
+    pullSync(true);
+  }
+
+  function onSyncCopy() {
+    var cfg = getSyncCfg();
+    if (!cfg.repo) {
+      setSyncStatus('请先保存并同步一次', 'err');
+      return;
+    }
+    var link = location.origin + location.pathname + '?repo=' + encodeURIComponent(cfg.repo);
+    function done() {
+      toast('已复制手机同步链接');
+      setSyncStatus('链接已复制，手机上打开后填入同一个 Token 即可', 'ok');
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(link).then(done, function () { window.prompt('复制链接', link); });
+    } else {
+      window.prompt('复制链接', link);
+    }
   }
 
   function todayKey() {
@@ -658,7 +957,7 @@
       ot += c.overtimeMin;
       bonus += c.bonus;
       leave += c.leaveMin;
-      if (c.hasWork && c.effectiveMin > 0) days++;
+      if (c.hasWork) days++;
     });
     el.summary.innerHTML =
       '<span>有效工时 <b>' + fmtHours(eff) + '</b></span>' +
@@ -691,21 +990,30 @@
       g.ot += c.overtimeMin;
       g.leave += c.leaveMin;
       g.bonus += c.bonus;
-      if (c.hasWork && c.effectiveMin > 0) g.days++;
+      if (c.hasWork) g.days++;
       total.eff += c.effectiveMin;
       total.ot += c.overtimeMin;
       total.leave += c.leaveMin;
       total.bonus += c.bonus;
-      if (c.hasWork && c.effectiveMin > 0) total.days++;
+      if (c.hasWork) total.days++;
     });
 
+    // 应出勤：首条记录所在月份至今天，周一至周五且非法定节假日
+    var pastKeys = Object.keys(keySet).filter(function (k) {
+      return k <= today;
+    }).sort();
+    var dueDays = pastKeys.length
+      ? W.workdaysBetween(pastKeys[0].slice(0, 7) + '-01', today)
+      : 0;
+
     el.totalEffective.textContent = fmtHours(total.eff);
-    el.totalAvgDaily.textContent = total.days ? fmtHours(total.eff / total.days) : '—';
+    el.totalAvgDaily.textContent = dueDays ? fmtHours(total.eff / dueDays) : '—';
     el.totalOvertime.textContent = fmtHours(total.ot);
     el.totalYunxiao.textContent = fmtHours(total.ot - total.leave);
     el.totalSide.innerHTML =
+      '<div>实出勤<b>' + total.days + ' 天</b></div>' +
+      '<div>应出勤<b>' + dueDays + ' 天</b></div>' +
       '<div>累计补助<b>¥' + total.bonus + '</b></div>' +
-      '<div>累计出勤<b>' + total.days + ' 天</b></div>' +
       '<div>累计请假<b>' + fmtHours(total.leave) + '</b></div>';
 
     var monthKeys = Object.keys(months).sort().reverse();
