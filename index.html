@@ -293,6 +293,10 @@
         <span class="stats-value" id="totalEffective">0h</span>
       </div>
       <div class="stats-main">
+        <span class="stats-label">日均工时</span>
+        <span class="stats-value" id="totalAvgDaily">0h</span>
+      </div>
+      <div class="stats-main">
         <span class="stats-label">累计加班时长</span>
         <span class="stats-value" id="totalOvertime">0h</span>
       </div>
@@ -373,6 +377,7 @@
     summary: document.getElementById('summary'),
     monthStats: document.getElementById('monthStats'),
     totalEffective: document.getElementById('totalEffective'),
+    totalAvgDaily: document.getElementById('totalAvgDaily'),
     totalOvertime: document.getElementById('totalOvertime'),
     totalYunxiao: document.getElementById('totalYunxiao'),
     totalSide: document.getElementById('totalSide'),
@@ -695,6 +700,7 @@
     });
 
     el.totalEffective.textContent = fmtHours(total.eff);
+    el.totalAvgDaily.textContent = total.days ? fmtHours(total.eff / total.days) : '—';
     el.totalOvertime.textContent = fmtHours(total.ot);
     el.totalYunxiao.textContent = fmtHours(total.ot - total.leave);
     el.totalSide.innerHTML =
