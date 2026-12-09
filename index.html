@@ -172,6 +172,10 @@
     -webkit-background-clip: text; background-clip: text; color: transparent;
     font-variant-numeric: tabular-nums;
   }
+  .stats-value.avg-daily {
+    background: none; -webkit-background-clip: initial; background-clip: initial;
+    color: #e02f2f; font-weight: 800;
+  }
   .stats-side { display: flex; gap: 10px 26px; flex-wrap: wrap; font-size: 12.5px; color: #7a839a; }
   .stats-side b { display: block; margin-top: 3px; font-size: 16px; color: #1c2333; font-variant-numeric: tabular-nums; }
   .month-stats { margin-top: 16px; display: flex; flex-direction: column; }
@@ -324,7 +328,7 @@
       </div>
       <div class="stats-main">
         <span class="stats-label">日均工时</span>
-        <span class="stats-value" id="totalAvgDaily">0h</span>
+        <span class="stats-value avg-daily" id="totalAvgDaily">0h</span>
       </div>
       <div class="stats-main">
         <span class="stats-label">累计加班时长</span>
