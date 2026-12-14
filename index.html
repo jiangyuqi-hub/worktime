@@ -387,7 +387,7 @@
       <ul>
         <li>上班时间取当天第一次打卡，下班时间取当天最后一次打卡；次日 08:00 前的下班打卡计入前一天。</li>
         <li>可记录每日请假起止时间，请假最早时间视为上班打卡时间；请假时长计入有效工时与餐补。</li>
-        <li>加班按请假后的完整有效工时计算；云效工时 = 累计加班时长 − 累计调休（请假）时长，请假时长不计入云效工时。</li>
+        <li>加班按请假后的完整有效工时计算；云效工时 = 累计有效工时 − 累计请假时长。</li>
         <li>09:00 之前上班按 09:00 计算。</li>
         <li>12:00–13:00 为午休；18:00–18:30 为晚餐休息。</li>
         <li>18:30（含）之前下班：扣除午休后按最高 8h 计算有效工时；18:30 之后下班：扣除午休和晚餐休息，按实际时长计算。</li>
@@ -405,7 +405,7 @@
 
 <div id="toast" class="toast"></div>
 
-<script src="calc.js?v=20261209-1"></script>
+<script src="calc.js?v=20261214-1"></script>
 <script>
 (function () {
   'use strict';
@@ -1013,7 +1013,7 @@
     el.totalEffective.textContent = fmtHours(total.eff);
     el.totalAvgDaily.textContent = dueDays ? fmtHours(total.eff / dueDays) : '—';
     el.totalOvertime.textContent = fmtHours(total.ot);
-    el.totalYunxiao.textContent = fmtHours(total.ot - total.leave);
+    el.totalYunxiao.textContent = fmtHours(total.eff - total.leave);
     el.totalSide.innerHTML =
       '<div>实出勤<b>' + total.days + ' 天</b></div>' +
       '<div>应出勤<b>' + dueDays + ' 天</b></div>' +
@@ -1036,7 +1036,7 @@
         '<span class="ms-cell ms-eff" data-label="有效工时">' + fmtHours(g.eff) + '</span>' +
         '<span class="ms-cell" data-label="加班">' + fmtHours(g.ot) + '</span>' +
         '<span class="ms-cell" data-label="请假">' + fmtHours(g.leave) + '</span>' +
-        '<span class="ms-cell ms-yx" data-label="云效工时">' + fmtHours(g.ot - g.leave) + '</span>' +
+        '<span class="ms-cell ms-yx" data-label="云效工时">' + fmtHours(g.eff - g.leave) + '</span>' +
         '<span class="ms-cell" data-label="补助">' + (g.bonus ? '¥' + g.bonus : '—') + '</span>' +
         '<span class="ms-cell" data-label="出勤">' + g.days + ' 天</span>' +
         '<span class="ms-cell" data-label="应出勤">' + workdays + ' 天</span>' +
