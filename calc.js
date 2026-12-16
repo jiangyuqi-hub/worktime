@@ -95,16 +95,24 @@
     return Math.max(0, Math.min(aEnd, bEnd) - Math.max(aStart, bStart));
   }
 
-  // 请假时长（分钟）：扣除午休与晚餐休息，09:00 前按 09:00 起算，
-  // 按 0.5h 向下取整，与有效工时口径保持一致。
+  // 请假时长（分钟）：09:00 前按 09:00 起算，按 0.5h 向下取整，
+  // 与有效工时口径保持一致：
+  // 18:30（含）前结束只扣午休并按 8h 封顶（如 09:30–18:30 计 8h）；
+  // 18:30 之后结束再扣除晚餐休息。
   function leaveMinutesOf(startMin, endMin) {
     if (!Number.isFinite(startMin) || !Number.isFinite(endMin) || endMin <= startMin) return 0;
     var start = Math.max(startMin, EARLIEST_START_MIN);
     if (endMin <= start) return 0;
     var raw = endMin - start;
     var lunchMin = overlapMin(start, endMin, 12 * 60, 13 * 60);
-    var dinnerMin = overlapMin(start, endMin, 18 * 60, 18 * 60 + 30);
-    var result = Math.max(0, raw - lunchMin - dinnerMin);
+    var result;
+    if (endMin <= 18 * 60 + 30) {
+      result = Math.min(raw - lunchMin, WEEKDAY_WORK_MIN);
+    } else {
+      var dinnerMin = overlapMin(start, endMin, 18 * 60, 18 * 60 + 30);
+      result = raw - lunchMin - dinnerMin;
+    }
+    result = Math.max(0, result);
     return Math.floor(result / EFFECTIVE_STEP_MIN) * EFFECTIVE_STEP_MIN;
   }
 
