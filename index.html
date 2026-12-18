@@ -177,7 +177,7 @@
     color: #e02f2f; font-weight: 800;
   }
   .stats-side { display: flex; gap: 10px 26px; flex-wrap: wrap; font-size: 12.5px; color: #7a839a; }
-  .stats-side b { display: block; margin-top: 3px; font-size: 16px; color: #1c2333; font-variant-numeric: tabular-nums; }
+  .stats-sub { font-size: 11.5px; color: #9aa3b8; white-space: nowrap; }  .stats-side b { display: block; margin-top: 3px; font-size: 16px; color: #1c2333; font-variant-numeric: tabular-nums; }
   .month-stats { margin-top: 16px; display: flex; flex-direction: column; }
   .ms-row {
     display: grid; grid-template-columns: 76px minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) 66px 58px 62px 82px;
@@ -329,6 +329,7 @@
       <div class="stats-main">
         <span class="stats-label" id="needDailyLabel">还需日均</span>
         <span class="stats-value" id="needDaily">0h</span>
+        <span class="stats-sub" id="needDailyNote"></span>
       </div>
       <div class="stats-main">
         <span class="stats-label">累计工时</span>
@@ -439,6 +440,7 @@
     totalYunxiao: document.getElementById('totalYunxiao'),
     needDaily: document.getElementById('needDaily'),
     needDailyLabel: document.getElementById('needDailyLabel'),
+    needDailyNote: document.getElementById('needDailyNote'),
     totalSide: document.getElementById('totalSide'),
     dayList: document.getElementById('dayList'),
     addForm: document.getElementById('addForm'),
@@ -1033,8 +1035,7 @@
     var monthTargetMin = W.monthTargetMinutesOf(today.slice(0, 7));
     var needMin = remainDays > 0 ? Math.max(0, monthTargetMin - yunxiaoMin) / remainDays : 0;
     el.needDaily.textContent = remainDays ? fmtHours(needMin) : '—';
-    var targetText = '目标 ' + fmtHours(monthTargetMin);
-    el.needDailyLabel.textContent = '还需日均（' + targetText + (remainDays ? ' · 剩 ' + remainDays + ' 天' : '') + '）';
+    el.needDailyNote.textContent = '目标 ' + fmtHours(monthTargetMin) + (remainDays ? ' · 剩 ' + remainDays + ' 天' : '');
 
     el.totalSide.innerHTML =
       '<div>实出勤<b>' + total.days + ' 天</b></div>' +
