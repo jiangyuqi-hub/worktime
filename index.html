@@ -109,7 +109,7 @@
 
   .day-head, .day-row {
     display: grid;
-    grid-template-columns: 92px minmax(90px, 1fr) minmax(90px, 1fr) minmax(142px, 1.4fr) 86px 74px 70px 40px;
+    grid-template-columns: 92px minmax(90px, 1fr) minmax(90px, 1fr) minmax(142px, 1.4fr) 72px 86px 74px 70px 40px;
     gap: 10px;
     align-items: center;
   }
@@ -268,7 +268,7 @@
     .d-sub { margin-top: 0; }
     .day-row .start-cell, .day-row .end-cell { grid-column: span 3; }
     .day-row .leave-cell { grid-column: 1 / -1; }
-    .day-row .stat { grid-column: span 2; background: #f6f8ff; border-radius: 10px; padding: 8px 10px; }
+    .day-row .stat { grid-column: span 3; background: #f6f8ff; border-radius: 10px; padding: 8px 10px; }
     .day-row .ops { grid-column: 1 / -1; display: flex; justify-content: flex-end; }
     .cell-label { display: block; font-size: 11px; color: #9aa3b8; margin-bottom: 4px; }
     .stat .value { display: block; margin-top: 2px; }
@@ -378,7 +378,7 @@
     </details>
 
     <div class="day-head">
-      <span>日期</span><span>上班</span><span>下班</span><span>请假</span><span>有效工时</span><span>加班</span><span>补助</span><span></span>
+      <span>日期</span><span>上班</span><span>下班</span><span>请假</span><span>工时</span><span>有效工时</span><span>加班</span><span>补助</span><span></span>
     </div>
     <div id="dayList" class="day-list"></div>
 
@@ -386,7 +386,7 @@
       <summary>规则说明</summary>
       <ul>
         <li>上班时间取当天第一次打卡，下班时间取当天最后一次打卡；次日 08:00 前的下班打卡计入前一天。</li>
-        <li>可记录每日请假起止时间，请假最早时间视为上班打卡时间；请假时长计入有效工时与餐补。</li>
+        <li>可记录每日请假起止时间，请假最早时间视为上班打卡时间；请假时长计入工时与餐补，不计入有效工时。</li>
         <li>加班按请假后的完整有效工时计算（整天请假不计算加班）；云效工时 = 累计工时 − 累计请假时长。</li>
         <li>09:00 之前上班按 09:00 计算。</li>
         <li>12:00–13:00 为午休；18:00–18:30 为晚餐休息。</li>
@@ -1129,8 +1129,10 @@
           '</div>' +
           leaveHint +
         '</div>' +
-        '<div class="cell stat"><span class="cell-label">有效工时</span><span class="value' + (complete ? '' : ' muted') + '">' +
+        '<div class="cell stat"><span class="cell-label">工时</span><span class="value' + (complete ? '' : ' muted') + '">' +
           (complete ? fmtHours(calc.effectiveMin) : '—') + '</span></div>' +
+        '<div class="cell stat"><span class="cell-label">有效工时</span><span class="value' + (complete ? '' : ' muted') + '">' +
+          (complete ? fmtHours(calc.workEffectiveMin) : '—') + '</span></div>' +
         '<div class="cell stat"><span class="cell-label">加班</span><span class="value' + (complete ? '' : ' muted') + '">' +
           (complete ? fmtHours(calc.overtimeMin) : '—') + '</span></div>' +
         '<div class="cell stat"><span class="cell-label">补助</span><span class="value' + (complete ? '' : ' muted') + '">' +
