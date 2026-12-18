@@ -397,7 +397,7 @@
         <li>有效工时按 0.5h 向下取整，不满 0.5h 的部分不计入。</li>
         <li>周末仅按周六、周日判断，不含法定节假日调休。</li>
         <li>应出勤天数 = 当月周一至周五 − 法定节假日 + 调休上班日（已内置 2027 年放假安排）；建议日均工时 = 240h ÷ 应出勤天数。</li>
-        <li>累计应出勤 = 首条记录所在月份至今天，周一至周五且非法定节假日（不含周末）；实出勤 = 有打卡记录的天数；日均工时 = 累计有效工时 ÷ 累计应出勤天数。</li>
+        <li>累计应出勤 = 首条记录所在月份至今天，周一至周五且非法定节假日（不含周末）；实出勤 = 有实际工作时长的天数（整天请假不计入）；日均工时 = 累计有效工时 ÷ 累计应出勤天数。</li>
         <li>所有打卡时间（含上下班）均可在下方表格中直接手动修改。</li>
       </ul>
     </details>
@@ -962,7 +962,8 @@
       ot += c.overtimeMin;
       bonus += c.bonus;
       leave += c.leaveMin;
-      if (c.hasWork) days++;
+      // 整天请假（无实际工作时长）不计出勤
+      if (c.workEffectiveMin > 0) days++;
     });
     el.summary.innerHTML =
       '<span>有效工时 <b>' + fmtHours(eff) + '</b></span>' +
@@ -995,12 +996,12 @@
       g.ot += c.overtimeMin;
       g.leave += c.leaveMin;
       g.bonus += c.bonus;
-      if (c.hasWork) g.days++;
+      if (c.workEffectiveMin > 0) g.days++;
       total.eff += c.effectiveMin;
       total.ot += c.overtimeMin;
       total.leave += c.leaveMin;
       total.bonus += c.bonus;
-      if (c.hasWork) total.days++;
+      if (c.workEffectiveMin > 0) total.days++;
     });
 
     // 应出勤：首条记录所在月份至今天，周一至周五且非法定节假日
