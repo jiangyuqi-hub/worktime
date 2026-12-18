@@ -10,7 +10,8 @@
   var WEEKDAY_BONUS_MIN = Math.round(10.5 * 60); // 工作日补助门槛 10.5h
   var WEEKEND_BONUS_MIN = 8 * 60;       // 周末补助门槛 8h
   var BONUS_AMOUNT = 60;                // 每日补助金额
-  var MONTH_TARGET_MIN = 240 * 60;      // 每月建议总工时 240h
+  var MONTH_TARGET_MIN = 240 * 60;      // 每月建议总工时下限 240h
+  var DAILY_TARGET_MIN = 11.5 * 60;     // 每日目标工时 11.5h
 
   // 2027 年法定节假日（依据国务院办公厅 2026-11-05 通知）
   var HOLIDAYS_2027 = [
@@ -263,10 +264,15 @@
     return count;
   }
 
-  // 建议日均工时（分钟）= 240h / 当月应出勤天数
+  // 当月目标工时（分钟）= 应出勤天数 × 11.5h，低于 240h 时按 240h
+  function monthTargetMinutesOf(monthKey) {
+    return Math.max(MONTH_TARGET_MIN, workdaysInMonth(monthKey) * DAILY_TARGET_MIN);
+  }
+
+  // 建议日均工时（分钟）= 当月目标工时 / 当月应出勤天数
   function suggestedDailyMinutesOf(monthKey) {
     var days = workdaysInMonth(monthKey);
-    return days ? MONTH_TARGET_MIN / days : 0;
+    return days ? monthTargetMinutesOf(monthKey) / days : 0;
   }
 
   var api = {
@@ -293,7 +299,8 @@
     calcDay: calcDay,
     workdaysInMonth: workdaysInMonth,
     workdaysBetween: workdaysBetween,
-    suggestedDailyMinutesOf: suggestedDailyMinutesOf
+    suggestedDailyMinutesOf: suggestedDailyMinutesOf,
+    monthTargetMinutesOf: monthTargetMinutesOf
   };
 
   global.WorkCalc = api;
