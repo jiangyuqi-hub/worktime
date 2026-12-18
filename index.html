@@ -338,6 +338,10 @@
         <span class="stats-label">累计云效工时</span>
         <span class="stats-value" id="totalYunxiao">0h</span>
       </div>
+      <div class="stats-main">
+        <span class="stats-label" id="needDailyLabel">还需日均</span>
+        <span class="stats-value" id="needDaily">0h</span>
+      </div>
       <div class="stats-side" id="totalSide"></div>
     </div>
     <div class="month-stats" id="monthStats"></div>
@@ -433,6 +437,8 @@
     totalAvgDaily: document.getElementById('totalAvgDaily'),
     totalOvertime: document.getElementById('totalOvertime'),
     totalYunxiao: document.getElementById('totalYunxiao'),
+    needDaily: document.getElementById('needDaily'),
+    needDailyLabel: document.getElementById('needDailyLabel'),
     totalSide: document.getElementById('totalSide'),
     dayList: document.getElementById('dayList'),
     addForm: document.getElementById('addForm'),
@@ -1025,12 +1031,12 @@
     var monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0);
     var remainDays = W.workdaysBetween(W.dateKey(tomorrow), W.dateKey(monthEnd));
     var needMin = remainDays > 0 ? Math.max(0, W.MONTH_TARGET_MIN - yunxiaoMin) / remainDays : 0;
+    el.needDaily.textContent = remainDays ? fmtHours(needMin) : '—';
+    el.needDailyLabel.textContent = remainDays ? '还需日均（剩 ' + remainDays + ' 天）' : '还需日均';
 
     el.totalSide.innerHTML =
       '<div>实出勤<b>' + total.days + ' 天</b></div>' +
       '<div>应出勤<b>' + dueDays + ' 天</b></div>' +
-      '<div>剩余工作日<b>' + remainDays + ' 天</b></div>' +
-      '<div>还需日均<b>' + (remainDays ? fmtHours(needMin) : '—') + '</b></div>' +
       '<div>累计补助<b>¥' + total.bonus + '</b></div>' +
       '<div>累计请假<b>' + fmtHours(total.leave) + '</b></div>';
 
