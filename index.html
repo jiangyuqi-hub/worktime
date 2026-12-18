@@ -400,9 +400,9 @@
         <li>加班：工作日超出 8h 的部分满 1.5h 开始计入；周六、周日从 0.5h 起算；之后每满 0.5h 累加，不足 0.5h 舍去。</li>
         <li>有效工时按 0.5h 向下取整，不满 0.5h 的部分不计入。</li>
         <li>周末仅按周六、周日判断，不含法定节假日调休。</li>
-        <li>应出勤天数 = 当月周一至周五 − 法定节假日 + 调休上班日（已内置 2027 年放假安排）；建议日均工时 = 240h ÷ 应出勤天数。</li>
+        <li>应出勤天数 = 当月周一至周五 − 法定节假日 + 调休上班日（已内置 2027 年放假安排）；目标工时 = 应出勤天数 × 11.5h，低于 240h 时按 240h；建议日均工时 = 目标工时 ÷ 应出勤天数。</li>
         <li>累计应出勤 = 首条记录所在月份至今天，周一至周五且非法定节假日（不含周末）；实出勤 = 有实际工作时长的天数（整天请假不计入）；日均工时 = 累计工时 ÷ 累计应出勤天数。</li>
-        <li>剩余工作日 = 从明天到本月底的周一至周五（非法定节假日）；还需日均 = (240h − 累计云效工时) ÷ 剩余工作日，每天自动重新计算。</li>
+        <li>剩余工作日 = 从明天到本月底的周一至周五（非法定节假日）；还需日均 = (当月目标工时 − 累计云效工时) ÷ 剩余工作日，每天自动重新计算。</li>
         <li>所有打卡时间（含上下班）均可在下方表格中直接手动修改。</li>
       </ul>
     </details>
@@ -411,7 +411,7 @@
 
 <div id="toast" class="toast"></div>
 
-<script src="calc.js?v=20261218-1"></script>
+<script src="calc.js?v=20261218-2"></script>
 <script>
 (function () {
   'use strict';
@@ -1030,7 +1030,8 @@
     var tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
     var monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0);
     var remainDays = W.workdaysBetween(W.dateKey(tomorrow), W.dateKey(monthEnd));
-    var needMin = remainDays > 0 ? Math.max(0, W.MONTH_TARGET_MIN - yunxiaoMin) / remainDays : 0;
+    var monthTargetMin = W.monthTargetMinutesOf(today.slice(0, 7));
+    var needMin = remainDays > 0 ? Math.max(0, monthTargetMin - yunxiaoMin) / remainDays : 0;
     el.needDaily.textContent = remainDays ? fmtHours(needMin) : '—';
     el.needDailyLabel.textContent = remainDays ? '还需日均（剩 ' + remainDays + ' 天）' : '还需日均';
 
