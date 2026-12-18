@@ -1033,7 +1033,8 @@
     var monthTargetMin = W.monthTargetMinutesOf(today.slice(0, 7));
     var needMin = remainDays > 0 ? Math.max(0, monthTargetMin - yunxiaoMin) / remainDays : 0;
     el.needDaily.textContent = remainDays ? fmtHours(needMin) : '—';
-    el.needDailyLabel.textContent = remainDays ? '还需日均（剩 ' + remainDays + ' 天）' : '还需日均';
+    var targetText = '目标 ' + fmtHours(monthTargetMin);
+    el.needDailyLabel.textContent = '还需日均（' + targetText + (remainDays ? ' · 剩 ' + remainDays + ' 天' : '') + '）';
 
     el.totalSide.innerHTML =
       '<div>实出勤<b>' + total.days + ' 天</b></div>' +
