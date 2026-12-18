@@ -164,10 +164,10 @@
     background: linear-gradient(135deg, #f2f5ff, #faf7ff);
     border: 1px solid #e8ecff;
   }
-  .stats-main { display: flex; flex-direction: column; gap: 4px; min-width: 150px; }
+  .stats-main { display: flex; flex-direction: column; gap: 4px; min-width: 130px; }
   .stats-label { font-size: 12.5px; color: #7a839a; }
   .stats-value {
-    font-size: 34px; font-weight: 700; letter-spacing: .5px; line-height: 1.15;
+    font-size: 26px; font-weight: 700; letter-spacing: .5px; line-height: 1.15;
     background: linear-gradient(135deg, #4f6ef7, #9a5bff);
     -webkit-background-clip: text; background-clip: text; color: transparent;
     font-variant-numeric: tabular-nums;
@@ -276,7 +276,7 @@
     .stats-card { padding: 16px; border-radius: 18px; }
     .stats-hero { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 10px; padding: 14px 16px; }
     .stats-main { min-width: 0; }
-    .stats-value { font-size: 24px; }
+    .stats-value { font-size: 20px; }
     .stats-side { grid-column: 1 / -1; gap: 10px 20px; }
     .ms-row {
       grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -323,6 +323,14 @@
     </div>
     <div class="stats-hero">
       <div class="stats-main">
+        <span class="stats-label">累计云效工时</span>
+        <span class="stats-value" id="totalYunxiao">0h</span>
+      </div>
+      <div class="stats-main">
+        <span class="stats-label" id="needDailyLabel">还需日均</span>
+        <span class="stats-value" id="needDaily">0h</span>
+      </div>
+      <div class="stats-main">
         <span class="stats-label">累计工时</span>
         <span class="stats-value" id="totalEffective">0h</span>
       </div>
@@ -333,14 +341,6 @@
       <div class="stats-main">
         <span class="stats-label">累计加班时长</span>
         <span class="stats-value" id="totalOvertime">0h</span>
-      </div>
-      <div class="stats-main">
-        <span class="stats-label">累计云效工时</span>
-        <span class="stats-value" id="totalYunxiao">0h</span>
-      </div>
-      <div class="stats-main">
-        <span class="stats-label" id="needDailyLabel">还需日均</span>
-        <span class="stats-value" id="needDaily">0h</span>
       </div>
       <div class="stats-side" id="totalSide"></div>
     </div>
