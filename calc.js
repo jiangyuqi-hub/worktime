@@ -199,6 +199,9 @@
     // 请假时长同样计入有效工时，但不产生加班
     var effectiveMin = workEffectiveMin + leaveMin;
 
+    // 整天请假（覆盖标准工作日 09:30–18:30）不计算加班
+    var fullDayLeave = hasLeave && leaveStartMin <= 9 * 60 + 30 && leaveMin >= WEEKDAY_WORK_MIN;
+
     var displayStart = null;
     var displayEnd = null;
     if (hasWork) {
@@ -222,7 +225,7 @@
       effectiveMin: effectiveMin,
       // 加班按请假后的完整有效工时计算（如 09:00-22:30 计 12h，加班 4h）；
       // 云效工时 = 有效工时 − 请假时长，在汇总时再扣除。
-      overtimeMin: hasWork ? overtimeMinutesOf(effectiveMin, key) : 0,
+      overtimeMin: (hasWork && !fullDayLeave) ? overtimeMinutesOf(effectiveMin, key) : 0,
       bonus: (hasWork || hasLeave) ? bonusOf(effectiveMin, key) : 0
     };
   }
