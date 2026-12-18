@@ -398,6 +398,7 @@
         <li>周末仅按周六、周日判断，不含法定节假日调休。</li>
         <li>应出勤天数 = 当月周一至周五 − 法定节假日 + 调休上班日（已内置 2027 年放假安排）；建议日均工时 = 240h ÷ 应出勤天数。</li>
         <li>累计应出勤 = 首条记录所在月份至今天，周一至周五且非法定节假日（不含周末）；实出勤 = 有实际工作时长的天数（整天请假不计入）；日均工时 = 累计工时 ÷ 累计应出勤天数。</li>
+        <li>剩余工作日 = 从明天到本月底的周一至周五（非法定节假日）；还需日均 = (240h − 累计云效工时) ÷ 剩余工作日，每天自动重新计算。</li>
         <li>所有打卡时间（含上下班）均可在下方表格中直接手动修改。</li>
       </ul>
     </details>
@@ -1015,10 +1016,21 @@
     el.totalEffective.textContent = fmtHours(total.eff);
     el.totalAvgDaily.textContent = dueDays ? fmtHours(total.eff / dueDays) : '—';
     el.totalOvertime.textContent = fmtHours(total.ot);
-    el.totalYunxiao.textContent = fmtHours(total.eff - total.leave);
+    var yunxiaoMin = total.eff - total.leave;
+    el.totalYunxiao.textContent = fmtHours(yunxiaoMin);
+
+    // 从明天到本月底的剩余工作日；按 240h 累计云效目标倒推每日还需工时（每天重新计算）
+    var now = new Date();
+    var tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+    var monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+    var remainDays = W.workdaysBetween(W.dateKey(tomorrow), W.dateKey(monthEnd));
+    var needMin = remainDays > 0 ? Math.max(0, W.MONTH_TARGET_MIN - yunxiaoMin) / remainDays : 0;
+
     el.totalSide.innerHTML =
       '<div>实出勤<b>' + total.days + ' 天</b></div>' +
       '<div>应出勤<b>' + dueDays + ' 天</b></div>' +
+      '<div>剩余工作日<b>' + remainDays + ' 天</b></div>' +
+      '<div>还需日均<b>' + (remainDays ? fmtHours(needMin) : '—') + '</b></div>' +
       '<div>累计补助<b>¥' + total.bonus + '</b></div>' +
       '<div>累计请假<b>' + fmtHours(total.leave) + '</b></div>';
 
