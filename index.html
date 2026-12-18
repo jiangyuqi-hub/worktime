@@ -167,7 +167,7 @@
   .stats-main { display: flex; flex-direction: column; gap: 4px; min-width: 130px; }
   .stats-label { font-size: 12.5px; color: #7a839a; }
   .stats-value {
-    font-size: 26px; font-weight: 700; letter-spacing: .5px; line-height: 1.15;
+    font-size: 28px; font-weight: 700; letter-spacing: .5px; line-height: 1.15;
     background: linear-gradient(135deg, #4f6ef7, #9a5bff);
     -webkit-background-clip: text; background-clip: text; color: transparent;
     font-variant-numeric: tabular-nums;
@@ -176,7 +176,7 @@
     background: none; -webkit-background-clip: initial; background-clip: initial;
     color: #e02f2f; font-weight: 800;
   }
-  .stats-side { display: flex; gap: 10px 26px; flex-wrap: wrap; font-size: 12.5px; color: #7a839a; }
+  .stats-side { display: flex; gap: 10px 26px; flex-wrap: wrap; font-size: 12.5px; color: #7a839a; flex: 0 0 100%; }
   .stats-sub { font-size: 11.5px; color: #9aa3b8; white-space: nowrap; }  .stats-side b { display: block; margin-top: 3px; font-size: 16px; color: #1c2333; font-variant-numeric: tabular-nums; }
   .month-stats { margin-top: 16px; display: flex; flex-direction: column; }
   .ms-row {
@@ -276,7 +276,7 @@
     .stats-card { padding: 16px; border-radius: 18px; }
     .stats-hero { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 10px; padding: 14px 16px; }
     .stats-main { min-width: 0; }
-    .stats-value { font-size: 20px; }
+    .stats-value { font-size: 22px; }
     .stats-side { grid-column: 1 / -1; gap: 10px 20px; }
     .ms-row {
       grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -323,15 +323,6 @@
     </div>
     <div class="stats-hero">
       <div class="stats-main">
-        <span class="stats-label">累计云效工时</span>
-        <span class="stats-value" id="totalYunxiao">0h</span>
-      </div>
-      <div class="stats-main">
-        <span class="stats-label" id="needDailyLabel">还需日均</span>
-        <span class="stats-value" id="needDaily">0h</span>
-        <span class="stats-sub" id="needDailyNote"></span>
-      </div>
-      <div class="stats-main">
         <span class="stats-label">累计工时</span>
         <span class="stats-value" id="totalEffective">0h</span>
       </div>
@@ -342,6 +333,15 @@
       <div class="stats-main">
         <span class="stats-label">累计加班时长</span>
         <span class="stats-value" id="totalOvertime">0h</span>
+      </div>
+      <div class="stats-main">
+        <span class="stats-label">累计云效工时</span>
+        <span class="stats-value" id="totalYunxiao">0h</span>
+      </div>
+      <div class="stats-main">
+        <span class="stats-label" id="needDailyLabel">还需日均</span>
+        <span class="stats-value" id="needDaily">0h</span>
+        <span class="stats-sub" id="needDailyNote"></span>
       </div>
       <div class="stats-side" id="totalSide"></div>
     </div>
@@ -402,7 +402,7 @@
         <li>有效工时按 0.5h 向下取整，不满 0.5h 的部分不计入。</li>
         <li>周末仅按周六、周日判断，不含法定节假日调休。</li>
         <li>应出勤天数 = 当月周一至周五 − 法定节假日 + 调休上班日（已内置 2027 年放假安排）；目标工时 = 应出勤天数 × 11.5h，低于 240h 时按 240h；建议日均工时 = 目标工时 ÷ 应出勤天数。</li>
-        <li>累计应出勤 = 首条记录所在月份至今天，周一至周五且非法定节假日（不含周末）；实出勤 = 有实际工作时长的天数（整天请假不计入）；日均工时 = 累计工时 ÷ 累计应出勤天数。</li>
+        <li>累计应出勤 = 首条记录所在月份至今天，周一至周五且非法定节假日（不含周末）；实出勤 = 有实际工作时长的天数（整天请假不计入）；日均工时 = 累计云效工时 ÷ 截至今天应出勤的工作日。</li>
         <li>剩余工作日 = 从明天到本月底的周一至周五（非法定节假日）；还需日均 = (当月目标工时 − 累计云效工时) ÷ 剩余工作日，每天自动重新计算。</li>
         <li>所有打卡时间（含上下班）均可在下方表格中直接手动修改。</li>
       </ul>
@@ -1022,9 +1022,10 @@
       : 0;
 
     el.totalEffective.textContent = fmtHours(total.eff);
-    el.totalAvgDaily.textContent = dueDays ? fmtHours(total.eff / dueDays) : '—';
-    el.totalOvertime.textContent = fmtHours(total.ot);
     var yunxiaoMin = total.eff - total.leave;
+    // 日均工时 = 累计云效工时 / 截至今天应出勤的工作日
+    el.totalAvgDaily.textContent = dueDays ? fmtHours(yunxiaoMin / dueDays) : '—';
+    el.totalOvertime.textContent = fmtHours(total.ot);
     el.totalYunxiao.textContent = fmtHours(yunxiaoMin);
 
     // 从明天到本月底的剩余工作日；按 240h 累计云效目标倒推每日还需工时（每天重新计算）
