@@ -159,7 +159,7 @@
   .stats-head h2 { margin: 0; font-size: 18px; }
   .stats-note { font-size: 12px; color: #9aa3b8; }
   .stats-hero {
-    display: flex; align-items: center; gap: 28px; flex-wrap: wrap;
+    display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
     margin-top: 14px; padding: 16px 18px; border-radius: 16px;
     background: linear-gradient(135deg, #f2f5ff, #faf7ff);
     border: 1px solid #e8ecff;
@@ -331,8 +331,12 @@
         <span class="stats-value avg-daily" id="totalAvgDaily">0h</span>
       </div>
       <div class="stats-main">
-        <span class="stats-label">累计加班时长</span>
+        <span class="stats-label">加班表加班时长</span>
         <span class="stats-value" id="totalOvertime">0h</span>
+      </div>
+      <div class="stats-main">
+        <span class="stats-label">云效加班时长</span>
+        <span class="stats-value" id="totalYunxiaoOvertime">0h</span>
       </div>
       <div class="stats-main">
         <span class="stats-label">累计云效工时</span>
@@ -392,7 +396,7 @@
       <ul>
         <li>上班时间取当天第一次打卡，下班时间取当天最后一次打卡；次日 08:00 前的下班打卡计入前一天。</li>
         <li>可记录每日请假起止时间，请假最早时间视为上班打卡时间；请假时长计入工时与餐补，不计入有效工时。</li>
-        <li>加班按请假后的完整有效工时计算（整天请假不计算加班）；云效工时 = 累计工时 − 累计请假时长。</li>
+        <li>加班按请假后的完整有效工时计算（整天请假不计算加班）；云效工时 = 累计工时 − 累计请假时长；云效加班时长 = 加班表加班时长 − 累计请假时长。</li>
         <li>09:00 之前上班按 09:00 计算。</li>
         <li>12:00–13:00 为午休；18:00–18:30 为晚餐休息。</li>
         <li>18:30（含）之前下班：扣除午休后按最高 8h 计算有效工时；18:30 之后下班：扣除午休和晚餐休息，按实际时长计算。</li>
@@ -437,6 +441,7 @@
     totalEffective: document.getElementById('totalEffective'),
     totalAvgDaily: document.getElementById('totalAvgDaily'),
     totalOvertime: document.getElementById('totalOvertime'),
+    totalYunxiaoOvertime: document.getElementById('totalYunxiaoOvertime'),
     totalYunxiao: document.getElementById('totalYunxiao'),
     needDaily: document.getElementById('needDaily'),
     needDailyLabel: document.getElementById('needDailyLabel'),
@@ -1026,6 +1031,8 @@
     // 日均工时 = 累计云效工时 / 截至今天应出勤的工作日
     el.totalAvgDaily.textContent = dueDays ? fmtHours(yunxiaoMin / dueDays) : '—';
     el.totalOvertime.textContent = fmtHours(total.ot);
+    // 云效加班时长 = 加班表加班时长 − 累计请假
+    el.totalYunxiaoOvertime.textContent = fmtHours(total.ot - total.leave);
     el.totalYunxiao.textContent = fmtHours(yunxiaoMin);
 
     // 从明天到本月底的剩余工作日；按 240h 累计云效目标倒推每日还需工时（每天重新计算）
